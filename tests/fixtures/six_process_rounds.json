@@ -1,0 +1,6 @@
+{
+  "performance": {
+    "completed_secure_aggregation_rounds": 7,
+    "cox_iterations": 4
+  }
+}

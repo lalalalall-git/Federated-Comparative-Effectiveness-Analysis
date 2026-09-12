@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv*/
+reference/*.csv
+reference/*.xlsx
+reference/*.json
+results/
+*.pkl
+*.bin
+*.pem
+*.key
+.env*
+!*.example

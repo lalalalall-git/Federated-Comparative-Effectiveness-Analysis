@@ -1,0 +1,96 @@
+seed: 2026
+
+paths:
+  reference_script: "reference/reproduce_bi_efs_reference.py"
+  reference_input: "reference/分析的数据.xlsx"
+  reference_output: "reference/bi_efs_reference_outputs_python.xlsx"
+  benchmark: "reference/centralized_reference_benchmark_filled.xlsx"
+  center_files:
+    C1: "reference/center_C1.csv"
+    C2: "reference/center_C2.csv"
+    C3: "reference/center_C3.csv"
+    C4: "reference/center_C4.csv"
+  output_dir: "results/federated"
+
+columns:
+  center_id: "center_id"
+  patient_id: "patient_id"
+  treatment: "treatment_group"
+  treatment_numeric: "trt_adc"
+  time: "bi_efs_time"
+  event: "bi_efs_event"
+  weight: "iptw"
+
+treatment_coding:
+  Chemo-Immuno: 0
+  ADC-Immuno: 1
+
+cox:
+  target_model: "IPTW-weighted Cox"
+  covariates:
+    - "trt_adc"
+  tie_method: "efron"
+  robust_se: true
+  max_iter: 100
+  tolerance: 1.0e-9
+  robust_tie_center_order:
+    - "C1"
+    - "C2"
+    - "C3"
+    - "C4"
+
+balance:
+  continuous:
+    Age: "age"
+    BMI: "bmi"
+    eGFR: "egfr"
+  binary:
+    Sex:
+      column: "sex"
+      positive: "Male"
+    Tumor grade:
+      column: "tumor_grade"
+      positive: "High"
+    T stage:
+      column: "t_stage"
+      positive: "T3"
+    N stage:
+      column: "n_stage"
+      positive: "N1"
+    CCI:
+      column: "cci_group"
+      positive: "CCI_ge2"
+    Multifocal tumor:
+      column: "multi_tumor"
+      positive: "Yes"
+    PD-L1 status:
+      column: "pdl1_group"
+      positive: "CPS_ge1"
+  multicategory:
+    ECOG PS: "ecog_ps"
+    HER2 status: "her2_group"
+
+balance_multicategory_levels:
+  ECOG PS: ["0", "1", "2"]
+  HER2 status: ["IHC0", "IHC1", "IHC2_3"]
+
+validation:
+  strict_abs_diff: 1.0e-6
+  expected:
+    n_total: 223
+    events_total: 79
+    n_adc: 140
+    n_chemo: 83
+  expected_centers:
+    C1:
+      n: 70
+      events: 23
+    C2:
+      n: 74
+      events: 26
+    C3:
+      n: 18
+      events: 6
+    C4:
+      n: 61
+      events: 24

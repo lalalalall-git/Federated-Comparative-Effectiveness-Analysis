@@ -1,0 +1,107 @@
+analysis_version: integrity-audit-prioritized-review-v2.0
+input_path: reference/分析的数据.xlsx
+input_sheet: 主要分析队列
+project_root: .
+first_stage_dir: results/audit/stage1
+output_dir: results/audit/stage2
+python_executable: python
+workers: 4
+rmst_horizon_months: 24.0
+clinical_numerical_tolerance: 1.0e-05
+recovery_informative_tolerance: 1.0e-08
+error_domains:
+- E1_baseline_covariate_missingness
+- E2_early_followup_loss
+- E3_outcome_under_ascertainment
+- E4_outcome_over_ascertainment
+- E5_treatment_misclassification
+error_rates:
+- 0.05
+- 0.1
+- 0.2
+mechanisms:
+  E1_baseline_covariate_missingness:
+  - nondifferential
+  - treatment-differential
+  E2_early_followup_loss:
+  - Not applicable
+  E3_outcome_under_ascertainment:
+  - Not applicable
+  E4_outcome_over_ascertainment:
+  - Not applicable
+  E5_treatment_misclassification:
+  - Not applicable
+review_strategies:
+- R1_random
+- R2_rule_based
+- R3_effect_aware
+review_budgets:
+- 0.0
+- 0.05
+- 0.1
+- 0.2
+replicates:
+  mini_per_domain: 2
+  development_per_cell: 10
+  validation_per_cell: 30
+  heterogeneity_per_scenario: 100
+seeds:
+  mini_namespace: audit-v2-mini-20260727
+  development_namespace: audit-v2-development-20260727
+  validation_namespace: audit-v2-validation-20260727
+  review_namespace: audit-v2-local-review-20260727
+  heterogeneity_namespace: audit-v2-heterogeneity-20260727
+r3:
+  component_weights:
+    hard_rule: 0.35
+    propensity_treatment: 0.2
+    loghr_influence: 0.2
+    sandwich_meat: 0.1
+    rmst_influence: 0.15
+  domain_priority_multiplier: 0.25
+  normalized_component_cap: 2.0
+  development_scale_quantile: 0.95
+  minimum_scale: 1.0e-10
+audit:
+  use_first_stage_familywise_threshold: true
+  impact_trigger_loco_quantile: 0.995
+  require_global_shift_for_loco_trigger: true
+  global_shift_quantile: 0.975
+decision_thresholds:
+  data_quality:
+    warning_any_ps_missing: true
+    hold_each_ps_covariate_missing_rate_ge: 0.2
+    hold_complete_case_loss_rate_gt: 0.2
+  estimand:
+    warning_reverse_km_median_lt_months: 24.0
+    hold_reverse_km_median_lt_months: 12.0
+    warning_group_risk_at_24m_lt: 5
+    hold_group_risk_at_12m_lt: 1
+    hold_early_censoring_6m_gt: 0.3
+  comparability:
+    warning_treatment_prevalence_outside:
+    - 0.1
+    - 0.9
+    hold_treatment_prevalence_outside:
+    - 0.05
+    - 0.95
+    warning_ess_ratio_lt: 0.5
+    hold_ess_ratio_lt: 0.25
+    warning_post_weight_max_smd_gt: 0.1
+heterogeneity:
+  H1_case_mix:
+    age_selection_strength: 1.25
+    advanced_stage_selection_strength: 1.25
+    event_selection_strength: 1.15
+  H2_treatment_preference:
+    preferred_treatment_share: 0.9
+  H3_administrative_followup:
+    cutoff_months_range:
+    - 12.0
+    - 18.0
+artifact:
+  workbook_title: 'Audit v2: prioritized local source verification'
+  metadata_rows: 5
+  header_row: 7
+  freeze_rows: 7
+  max_column_width: 42

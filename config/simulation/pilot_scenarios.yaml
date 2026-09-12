@@ -1,0 +1,108 @@
+version: 1
+purpose: "Engineering and estimand-validation pilot; not a Monte Carlo performance study"
+
+defaults:
+  base_seed: 20260720
+  target_treatment_prevalence: 0.60
+  administrative_cutoff: 48.0
+  rmst_tau: 24.0
+  weibull_shape: 1.35
+  weibull_scale: 32.0
+  ps_truncation_quantiles: [0.01, 0.99]
+  quantile_search_interval: [0.0, 100.0]
+  quantile_search_rounds: 42
+  ps_max_iterations: 100
+  ps_tolerance: 1.0e-9
+  cox_max_iterations: 100
+  cox_tolerance: 1.0e-9
+  oracle_batches: 4
+  oracle_batch_size: 50000
+  pilot_replications: 5
+  minimum_center_size:
+    4: 30
+    8: 30
+    16: 40
+    32: 50
+  overlap_scale:
+    good: 0.55
+    moderate: 1.60
+    poor: 2.40
+  heterogeneity_parameters:
+    low:
+      covariate_shift_sd: 0.06
+      treatment_intercept_sd: 0.10
+      outcome_log_hazard_sd: 0.06
+    medium:
+      covariate_shift_sd: 0.28
+      treatment_intercept_sd: 0.35
+      outcome_log_hazard_sd: 0.20
+    high:
+      covariate_shift_sd: 0.55
+      treatment_intercept_sd: 0.70
+      outcome_log_hazard_sd: 0.40
+  treatment_coefficients:
+    X1_z: 0.45
+    X2: -0.35
+    X3_z: 0.30
+    X4: 0.45
+    X5_z: -0.25
+    X6: 0.30
+    X7_1: 0.25
+    X7_2: -0.20
+    X8: -0.25
+  outcome_coefficients:
+    X1_z: 0.28
+    X2: 0.22
+    X3_z: 0.18
+    X4: 0.35
+    X5_z: -0.22
+    X6: 0.28
+    X7_1: 0.16
+    X7_2: -0.10
+    X8: 0.14
+
+scenarios:
+  P1:
+    n: 1000
+    centers: 4
+    center_size: balanced
+    heterogeneity: low
+    censoring_rate: 0.20
+    overlap: good
+    conditional_hr: 0.70
+    dgp_seed: 8101
+  P2:
+    n: 500
+    centers: 4
+    center_size: unbalanced
+    dirichlet_concentration: 0.70
+    heterogeneity: medium
+    censoring_rate: 0.40
+    overlap: moderate
+    conditional_hr: 0.70
+    dgp_seed: 8102
+  P3:
+    n: 5000
+    centers: 16
+    center_size: unbalanced
+    dirichlet_concentration: 1.20
+    heterogeneity: medium
+    censoring_rate: 0.40
+    overlap: moderate
+    conditional_hr: 0.70
+    dgp_seed: 8103
+
+acceptance:
+  treatment_prevalence_absolute_error: 0.05
+  censoring_rate_absolute_error: 0.02
+  oracle_loghr_mcse_max: 0.02
+  oracle_rmst_difference_mcse_max: 0.10
+  m4_vs_m1:
+    ps_coefficient_max_abs_difference: 1.0e-7
+    individual_weight_max_abs_difference: 1.0e-6
+    loghr_absolute_difference: 1.0e-6
+    hr_absolute_difference: 1.0e-6
+    robust_se_absolute_difference: 2.0e-5
+    p_value_absolute_difference: 2.0e-5
+    max_smd_absolute_difference: 1.0e-6
+    rmst_difference_absolute_difference: 1.0e-6

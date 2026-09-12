@@ -1,0 +1,21 @@
+{
+  "seed": 991,
+  "n": 400,
+  "cox": {
+    "logHR": -0.4530602029744104,
+    "HR": 0.635679862655908,
+    "robust_SE": 0.12513810601717096,
+    "CI_lower": 0.4974170928235381,
+    "CI_upper": 0.8123743506530188,
+    "P_value": 0.00029405522972887567
+  },
+  "absolute_tolerance": 1e-08,
+  "audit_expected_counts": {
+    "calibration_attempts": 40,
+    "calibration_successes": 40,
+    "validation_scenarios": 10,
+    "policy_budget_rows": 120,
+    "full_restoration_checks": 5,
+    "reviewed_errors_total_across_policy_budget_runs": 276
+  }
+}

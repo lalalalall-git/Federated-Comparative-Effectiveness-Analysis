@@ -1,0 +1,104 @@
+analysis_version: integrity-audit-pilot-v1.0
+input_candidates:
+- reference/分析的数据.xlsx
+input_sheet: 主要分析队列
+output_dir: results/audit/stage1
+project_root: .
+python_executable: python
+clean_bootstrap:
+  first_seed: 41000001
+  last_seed: 41000500
+  smoke_replicates: 20
+  folds: 5
+error_domains:
+- E1_baseline_covariate_missingness
+- E2_early_followup_loss
+- E3_outcome_under_ascertainment
+- E4_outcome_over_ascertainment
+- E5_treatment_misclassification
+- E6_time_zero_misalignment
+error_rates:
+- 0.05
+- 0.1
+- 0.2
+mechanisms:
+  applicable_to_E1_E2:
+  - nondifferential
+  - treatment-differential
+  otherwise: Not applicable
+replicates_per_cell: 20
+correction_fractions:
+- 0.0
+- 0.5
+- 0.8
+- 1.0
+rmst_horizon_months: 24.0
+workers: 4
+seeds:
+  scenario_namespace: integrity-audit-pilot-v1
+  correction_namespace: local-source-verification-v1
+  mini_pilot_namespace: integrity-audit-mini-v1
+clinical_numerical_tolerance: 1.0e-05
+expected_clean_benchmark:
+  n_total: 223
+  n_adc: 140
+  n_chemo: 83
+  events_total: 79
+  centers:
+    C1:
+      n: 70
+      events: 23
+    C2:
+      n: 74
+      events: 26
+    C3:
+      n: 18
+      events: 6
+    C4:
+      n: 61
+      events: 24
+  hr: 0.556044734
+  robust_se: 0.2497641948
+  rmst_difference_24m: 3.715043
+  max_smd: 0.141115
+impactful_error:
+  bootstrap_percentile: 0.975
+  max_smd_threshold: 0.2
+  ess_relative_drop: 0.25
+provisional_decision_thresholds:
+  hard_hold:
+    treatment_group_missing_n_gt: 0
+    bi_efs_time_missing_n_gt: 0
+    bi_efs_event_missing_n_gt: 0
+    nonpositive_time_n_gt: 0
+    event_type_logic_conflict_n_gt: 0
+    minimum_group_n: 5
+    minimum_group_events: 2
+    risk_set_at_12m_minimum: 1
+  missingness:
+    pass_each_ps_covariate_rate_lt: 0.05
+    hold_each_ps_covariate_rate_ge: 0.2
+    hold_complete_case_loss_gt: 0.2
+  followup:
+    warning_median_followup_lt_months: 24.0
+    warning_group_risk_at_24m_lt: 5
+    hold_median_followup_lt_months: 12.0
+    hold_group_risk_at_12m_lt: 1
+    hold_early_censoring_6m_gt: 0.3
+  positivity:
+    warning_treatment_prevalence_outside:
+    - 0.1
+    - 0.9
+    hold_treatment_prevalence_outside:
+    - 0.05
+    - 0.95
+    warning_ps_extreme_fraction_gt: 0.0
+    warning_ess_ratio_lt: 0.5
+    hold_ess_ratio_lt: 0.25
+    warning_post_weight_max_smd_gt: 0.1
+artifact:
+  workbook_title: Data integrity audit pilot
+  metadata_rows: 5
+  header_row: 7
+  freeze_rows: 7
+  max_column_width: 42

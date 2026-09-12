@@ -1,0 +1,25 @@
+version: 1
+transport: "length-prefixed JSON-RPC over TCP"
+host: "127.0.0.1"
+aggregator_port: 58431
+coordinator_port: 58432
+rpc_timeout_seconds: 30
+round_timeout_seconds: 5
+clock_skew_seconds: 120
+expected_centers: ["C1", "C2", "C3", "C4"]
+event_grid_file: "results/private_protocol/event_grid.json"
+experiment_config: "config/experiment.yaml"
+ckks_config: "config/ckks.yaml"
+output_dir: "results/distributed_runtime/minimal_prototype"
+cox:
+  initial_beta: 0.0
+  max_iterations: 20
+  tolerance: 1.0e-7
+  covariates: ["trt_adc"]
+  robust_method: "efron_tie_aware"
+security:
+  request_authentication: "HMAC-SHA256"
+  nonce_bytes: 16
+  replay_cache_entries: 10000
+  tls: false
+  note: "Loopback research prototype; TLS and certificate lifecycle are out of scope."

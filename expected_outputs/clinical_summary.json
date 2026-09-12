@@ -1,0 +1,42 @@
+{
+  "description": "Global clinical summaries only. Expected outputs are not patient data or evidence of independently refitting the cohort.",
+  "cohort": {
+    "n": 223,
+    "events": 79
+  },
+  "cox": {
+    "logHR": -0.5869065311201787,
+    "HR": 0.5560447340074072,
+    "robust_SE": 0.2497641947870299,
+    "CI_lower": 0.34080822240922043,
+    "CI_upper": 0.9072132826834147,
+    "P_value": 0.018781354010333838
+  },
+  "cox_summary_replay_inputs": {
+    "logHR": -0.5869065311201787,
+    "information": 19.42014167031172,
+    "sandwich_meat": 23.526923863252694
+  },
+  "weighted_RMST_difference_24_months": 3.715043326936847,
+  "maximum_post_weight_SMD": 0.14111456113767504,
+  "table3": [
+    {
+      "review_count": 12,
+      "impactful_scenarios": 234,
+      "P0_recovered": 20,
+      "P3_recovered": 41
+    },
+    {
+      "review_count": 23,
+      "impactful_scenarios": 234,
+      "P0_recovered": 35,
+      "P3_recovered": 61
+    },
+    {
+      "review_count": 45,
+      "impactful_scenarios": 234,
+      "P0_recovered": 66,
+      "P3_recovered": 104
+    }
+  ]
+}

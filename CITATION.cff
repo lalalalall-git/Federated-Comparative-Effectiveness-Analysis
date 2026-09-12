@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "Please cite this software and the accompanying manuscript. A release-specific citation will be added after archival."
+type: software
+title: "Federated survival analysis with local source verification"
+authors:
+  - family-names: Li
+    given-names: Chenxin
+  - family-names: Zeng
+    given-names: Jingwen
+  - family-names: Li
+    given-names: Yuan
+    orcid: "https://orcid.org/0000-0002-5249-3172"
+license: MIT

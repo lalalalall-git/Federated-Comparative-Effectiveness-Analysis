@@ -1,0 +1,39 @@
+repeats: 3
+scenarios:
+  - name: "client_2_reference_shape"
+    clients: 2
+    event_times: 75
+    covariates: 1
+  - name: "client_4_reference_shape"
+    clients: 4
+    event_times: 75
+    covariates: 1
+  - name: "client_8_reference_shape"
+    clients: 8
+    event_times: 75
+    covariates: 1
+  - name: "event_grid_25"
+    clients: 4
+    event_times: 25
+    covariates: 1
+  - name: "event_grid_150"
+    clients: 4
+    event_times: 150
+    covariates: 1
+  - name: "event_grid_300"
+    clients: 4
+    event_times: 300
+    covariates: 1
+  - name: "covariates_2"
+    clients: 4
+    event_times: 75
+    covariates: 2
+  - name: "covariates_5"
+    clients: 4
+    event_times: 75
+    covariates: 5
+
+interpretation:
+  - "Synthetic vectors benchmark only additive sufficient-statistic transport."
+  - "They do not represent synthetic clinical treatment-effect estimates."
+  - "Network latency, process isolation, and concurrent clients are not simulated."

@@ -1,0 +1,101 @@
+analysis_version: publication-consistent-targeted-stress-v3.1-candidate
+input_path: reference/分析的数据.xlsx
+input_sheet: 主要分析队列
+project_root: .
+first_stage_dir: results/audit/stage1
+second_stage_dir: results/audit/stage2
+third_stage_dir: results/audit/stage3
+jbi_v3_dir: results/jbi_v3
+output_dir: results/audit/targeted
+python_executable: python
+workers: 4
+centers:
+- C1
+- C2
+- C3
+- C4
+targeted_domains:
+  T1_outcome_under_ascertainment:
+    frozen_stage3_domain: E3_outcome_under_ascertainment
+    audit_domain: outcome
+  T2_outcome_over_ascertainment:
+    frozen_stage3_domain: E4_outcome_over_ascertainment
+    audit_domain: outcome
+    fixed_legal_event_type: 1
+  T3_treatment_misclassification:
+    frozen_stage3_domain: E5_treatment_misclassification
+    audit_domain: treatment
+corruption_budgets:
+- 1
+- 2
+- 3
+random_references_per_combination: 100
+review_budgets:
+  '0.10': 23
+  '0.20': 45
+selected_hybrid_policy: H20
+selected_hybrid_sentinel_fraction: 0.2
+seeds:
+  influence_tie_namespace: TARGETED_INFLUENCE_RANKING_V1
+  random_reference_namespace: TARGETED_RANDOM_REFERENCE_V1
+  review_namespace: audit-v3-review-20260727
+  cluster_bootstrap: 65000001
+cluster_bootstrap:
+  repetitions: 2000
+  strata:
+  - error_domain
+  - affected_center
+  - error_rate
+  - mechanism
+  unit: scenario_id
+rmst_horizon_months: 24.0
+clinical_numerical_tolerance: 1.0e-05
+recovery_informative_tolerance: 1.0e-08
+r3:
+  component_weights:
+    hard_rule: 0.35
+    propensity_treatment: 0.2
+    loghr_influence: 0.2
+    sandwich_meat: 0.1
+    rmst_influence: 0.15
+  component_scales:
+    hard_rule: 0.25
+    propensity_treatment: 0.821914503296001
+    loghr_influence: 0.032206414414150064
+    sandwich_meat: 0.3826697771951001
+    rmst_influence: 1.0719887122093903
+  domain_priority_multiplier: 0.25
+  normalized_component_cap: 2.0
+  minimum_scale: 1.0e-10
+audit:
+  use_first_stage_familywise_threshold: true
+  impact_trigger_loco_quantile: 0.995
+  require_global_shift_for_loco_trigger: true
+  global_shift_quantile: 0.975
+decision_thresholds:
+  data_quality:
+    warning_any_ps_missing: true
+    hold_each_ps_covariate_missing_rate_ge: 0.2
+    hold_complete_case_loss_rate_gt: 0.2
+  estimand:
+    warning_reverse_km_median_lt_months: 24.0
+    hold_reverse_km_median_lt_months: 12.0
+    warning_group_risk_at_24m_lt: 5
+    hold_group_risk_at_12m_lt: 1
+    hold_early_censoring_6m_gt: 0.3
+  comparability:
+    warning_treatment_prevalence_outside:
+    - 0.1
+    - 0.9
+    hold_treatment_prevalence_outside:
+    - 0.05
+    - 0.95
+    warning_ess_ratio_lt: 0.5
+    hold_ess_ratio_lt: 0.25
+    warning_post_weight_max_smd_gt: 0.1
+artifact:
+  workbook_title: Publication-freeze targeted integrity stress test
+  metadata_rows: 5
+  header_row: 7
+  freeze_rows: 7
+  max_column_width: 42
