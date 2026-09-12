@@ -126,4 +126,4 @@ Patient-level clinical data and clinical scenario-level intermediate tables are 
 
 The project code is distributed under the [MIT License](LICENSE), copyright 2026 Chenxin Li, Jingwen Zeng, Yuan Li. Dependencies retain their own licenses.
 
-Please cite the accompanying manuscript and the corresponding archived code version when available. Author information is provided in [CITATION.cff](CITATION.cff). The public repository URL and archived release identifier will be added after publication of the code release.
+The source code is available at [https://github.com/lalalalall-git/medfed-survival](https://github.com/lalalalall-git/medfed-survival). Please cite the accompanying manuscript and this software using [CITATION.cff](CITATION.cff). A version-specific Zenodo DOI will be added after archival.

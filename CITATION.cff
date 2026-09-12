@@ -1,6 +1,9 @@
 cff-version: 1.2.0
 message: "Please cite this software and the accompanying manuscript. A release-specific citation will be added after archival."
 type: software
+version: "1.0.0"
+repository-code: "https://github.com/lalalalall-git/medfed-survival"
+url: "https://github.com/lalalalall-git/medfed-survival"
 title: "Federated survival analysis with local source verification"
 authors:
   - family-names: Li
