@@ -10,8 +10,8 @@
     },
     {
       "path": "CITATION.cff",
-      "bytes": 583,
-      "sha256": "754cd5305762fd3c5e60b31974c65be7bd1871bddc302e4cd3035442e604504a"
+      "bytes": 620,
+      "sha256": "638042309ca456de038ddb841cf2d4413b0f842ba138d581d30d59c02674c1b8"
     },
     {
       "path": "LICENSE",
@@ -20,8 +20,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 8296,
-      "sha256": "5f82bd8912eccbcb24f38492fd587b674ae0fe34cc2c831f6c49838ef061b8fe"
+      "bytes": 8441,
+      "sha256": "356c35ed1865ee81380c39b05a6f51575e86a6aacba165b05ea7a55c53d8a758"
     },
     {
       "path": "audit/stage1/audit_config.yaml",
