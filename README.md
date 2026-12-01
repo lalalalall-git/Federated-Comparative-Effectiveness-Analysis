@@ -1,6 +1,6 @@
 # Federated comparative effectiveness analysis with privacy protection and local source verification for multicenter real-world studies
 
-Manuscript companion code, version [v2.0.0](https://github.com/lalalalall-git/medfed-survival/tree/v2.0.0).
+Manuscript companion code, version [v2.0.0](https://github.com/lalalalall-git/Federated-Comparative-Effectiveness-Analysis/tree/v2.0.0). [Zenodo archive](https://doi.org/10.5281/zenodo.24712981)
 
 The repository provides centralized, plain federated and LOM-protected survival analysis, aggregate audit, local source-verification policies, and correction and reanalysis experiments. The low-overhead masking (LOM) implementation uses [Fed-BioMed v6.4.0](vendor/fedbiomed/PINNED_SOURCE.json). See the [running guide](docs/RUNNING.md) for detailed instructions.
 
