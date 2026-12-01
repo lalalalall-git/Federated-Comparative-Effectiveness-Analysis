@@ -1,26 +1,10 @@
-from __future__ import annotations
-
+"""Transport checks retained from the original backend-neutral RPC tests."""
 import socket
 import time
 
-import numpy as np
 import pytest
 
-from crypto.ckks import (
-    CKKSKeyAuthority,
-    CKKSParameters,
-    encrypt_vector,
-    load_public_context,
-)
-from distributed.rpc_protocol import (
-    ReplayWindow,
-    encrypted_message_from_dict,
-    encrypted_message_to_dict,
-    new_envelope,
-    recv_frame,
-    send_frame,
-    verify_envelope,
-)
+from distributed.rpc_protocol import new_envelope, verify_envelope, ReplayWindow, send_frame, recv_frame
 
 
 def test_hmac_authentication_detects_payload_tampering() -> None:
@@ -65,24 +49,3 @@ def test_length_prefixed_frame_round_trip() -> None:
         right.close()
 
 
-def test_ciphertext_base64_serialization_round_trip() -> None:
-    parameters = CKKSParameters(
-        poly_modulus_degree=8192,
-        coeff_mod_bit_sizes=(60, 40, 40, 60),
-        global_scale_bits=40,
-        chunk_size=4096,
-        integer_rounding_tolerance=1e-3,
-    )
-    authority = CKKSKeyAuthority(parameters)
-    encrypted = encrypt_vector(
-        public_context=load_public_context(authority.public_context_bytes),
-        values=np.asarray([1.25, -2.5, 3.75]),
-        sender_id="C1",
-        label="round_1",
-        chunk_size=parameters.chunk_size,
-    )
-    rebuilt = encrypted_message_from_dict(encrypted_message_to_dict(encrypted))
-    assert rebuilt.sender_id == encrypted.sender_id
-    assert rebuilt.label == encrypted.label
-    assert rebuilt.serialized_bytes == encrypted.serialized_bytes
-    assert np.allclose(authority.decrypt_message(rebuilt), [1.25, -2.5, 3.75], atol=1e-6)

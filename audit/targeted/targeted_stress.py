@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Publication-freeze targeted integrity stress test and manuscript revision.
+"""Influence-guided data integrity stress test.
 
 The script imports, without modifying, the frozen Stage 1 statistical engine,
 Stage 2 effect-aware components, and Stage 3 P0-P3 verification policies.
@@ -17,13 +17,9 @@ import hashlib
 import importlib.util
 import json
 import math
-import os
 from pathlib import Path
 import platform
-import shutil
-import subprocess
 import sys
-import textwrap
 import time
 import traceback
 from typing import Any, Iterable, Mapping, Sequence
@@ -63,7 +59,6 @@ FINAL_FILES = {
     "targeted_stress_results.xlsx",
     "targeted_stress_replicates.parquet",
     "publication_freeze_report.md",
-    "manuscript_methods_results_revision.md",
 }
 
 _V3: Any = None
@@ -1529,6 +1524,8 @@ def _write_report(
     efficiency: pd.DataFrame,
     bootstrap: pd.DataFrame,
     restoration: pd.DataFrame,
+    random_reference_count: int,
+    restoration_tolerance: float,
     hashes: Mapping[str, str],
 ) -> None:
     crossings = comparison.loc[
@@ -1545,24 +1542,20 @@ def _write_report(
     ci_main = bootstrap.loc[
         bootstrap["review_budget_fraction"].isin([0.10, 0.20])
     ]
-    report = f"""# Publication-freeze report
+    report = f"""# Targeted integrity stress test
 
-## Scope and decision
+Influence-guided single-center corruption is compared with matched random
+scenarios. The report also summarizes source verification and recovery.
 
-This freeze adds only a prespecified influence-guided single-center integrity
-stress test and a manuscript-level consolidation of frozen CKKS, federated,
-and Stage 3 results. It does not add an error domain, detector, cryptographic
-primitive, Byzantine defense, or clinical estimand.
-
-## A. Targeted single-center corruption
+## Targeted single-center corruption
 
 - Completed targeted combinations: **{len(comparison)}**.
-- Random references: **{len(comparison) * 100}** (100 fixed seeds per combination).
+- Random references: **{random_reference_count}**.
 - Nonestimable targeted analyses: **{int(comparison['analysis_nonestimable'].sum())}**.
 - CI/P boundary crossings within k<=3: **{len(crossings)}**.
 - HR or RMST direction reversals within k<=3: **{len(direction)}**.
 - All {len(restoration)} complete-restoration checks returned HR, robust SE,
-  CI, P, RMST, max SMD, and ESS to the clean benchmark within 1×10^-5.
+  CI, P, RMST, max SMD, and ESS to the clean benchmark within {restoration_tolerance:g}.
 
 Largest observed targeted perturbations:
 
@@ -1576,23 +1569,11 @@ Minimum boundary-crossing budgets:
 
 {_markdown_table(performance, ['policy','review_budget_fraction','error_recall','median_loghr_recovery','median_rmst_recovery','inferential_state_restoration_rate','p3_errors_found_by_sentinel','p3_errors_found_by_targeted_portion'])}
 
-Interpretation: targeted corruption changes the magnitude and tail position of
-some stress-test effects, but it does not justify replacing the domain-adaptive
-policy. Rule-priority, effect-priority, and stratified random sentinel review
-continue to address different observability mechanisms. P3/H20 remains a
-prespecified benchmark instantiation, not a universally optimal strategy.
-
-## B. Final policy consolidation
+## Stage 3 policy results
 
 ### Two-axis classification
 
 {_markdown_table(status, ['heterogeneity_scenario','data_integrity_status','analytic_fitness_status','data_integrity_false_hold_rate','legacy_combined_unnecessary_hold_rate','correct_limitation_classification_rate'])}
-
-The two-axis formulation eliminates the semantic error of labeling verified
-case-mix, treatment preference, positivity limitations, or administrative
-follow-up limitations as data-integrity failures. H1-H3 retain a zero false
-data-error classification rate; analytic limitations are adjudicated on the
-separate fitness axis.
 
 ### P3 versus P0 scenario-cluster bootstrap
 
@@ -1602,601 +1583,11 @@ separate fitness axis.
 
 {_markdown_table(efficiency, ['review_budget_fraction','impactful_scenarios_total','p0_recovered_scenarios','p3_recovered_scenarios','p3_total_record_reviews','additional_impactful_scenarios_per_100_p3_reviews','number_needed_to_review_per_additional_recovery'])}
 
-The appropriate claim is improved recovery efficiency under a fixed verification
-budget. The median number of reviewed records was not reduced and is not claimed
-to have been reduced.
-
-## Domain-adaptive verification policy
-
-| Observed data risk | Preferred component |
-|---|---|
-| Missing values, illegal codes, logical conflicts, or obvious early loss to follow-up | Rule-priority review |
-| Possible outcome under-ascertainment or high-influence records | Effect-priority review |
-| Outcome over-ascertainment, treatment misclassification, or no statistical trigger | Stratified random sentinel review |
-| Verified case-mix heterogeneity | Heterogeneity analysis, not error verification |
-| Positivity limitation | Restrict the target population or declare the estimand unsupported |
-| Follow-up limitation | Shorten the RMST horizon or defer long-horizon estimation |
-
-H20 was selected in development because its impactful-error recall was within
-one percentage point of the best candidate and the prespecified tie rule favored
-the lower sentinel allocation. H20, H30, and H40 all slightly missed the
-provisional 10% unnecessary-Hold criterion; H20 is therefore not a general
-recommendation.
-
-## C. Claims audit
-
-Allowed:
-
-- Statistic-level CKKS preserved the prespecified survival analysis within a
-  clinically negligible numerical tolerance.
-- Deterministic rules, effect-aware prioritization, and stratified random
-  sentinel review addressed different error domains.
-- No single verification policy dominated across error types.
-- Tiered verification improved recovery efficiency under fixed review budgets.
-- Complete restoration of confirmed errors returned the analysis to the clean
-  benchmark.
-- Verified heterogeneity and analytic limitations were separated from
-  data-integrity problems.
-
-Not supported:
-
-- automatic anomaly detection or automatic correction;
-- automatic center exclusion;
-- universal optimality of P3/H20;
-- detection of all important E4/E5 errors;
-- Byzantine resilience, malicious-client security, zero leakage, or
-  patient-level fully homomorphic analysis;
-- real cross-hospital deployment;
-- elimination of treatment-selection bias or guaranteed causal validity.
-
-## D. Publication decision and final triage
-
-**JBI remains a reasonable first-choice target, with revision.** The defensible
-contribution is an integrated, statistic-level privacy-preserving comparative-
-effectiveness workflow coupled to tiered local source verification and explicit
-adjudication of residual integrity and analytic-fitness risk. The targeted test
-strengthens the stress-testing evidence but does not change the main line.
-
-- Main text: frozen clinical benchmark, centralized/plain/CKKS agreement,
-  two-axis assessment, held-out Stage 3 validation, domain-specific verification
-  findings, fixed-budget efficiency, and a concise targeted-stress paragraph.
-- Supplement: complete numerical agreement, balance, domain-level validation,
-  heterogeneity controls, targeted stress, limited bootstrap/LOCO, and threat model.
-- Repository only: Stage 1/2 development outputs, 18,000-run matrix, 892-record
-  exhaustive work, failed Top-1/trigger experiments, engineering logs, hashes,
-  and unit-test reports.
-- Remove from the manuscript: automatic quarantine, Top-1 accuracy, detailed
-  HMAC/nonce/path-guard descriptions, five-run runtime decomposition,
-  ninth-decimal displays, and the obsolete 3×5 synthetic pilot.
-
 ## Reproducibility fingerprints
 
 {chr(10).join(f'- {name}: `{value}`' for name, value in hashes.items())}
 """
     path.write_text(report, encoding="utf-8")
-
-
-def _load_jbi_values(config: Mapping[str, Any]) -> dict[str, Any]:
-    root = Path(config["jbi_v3_dir"])
-    with (root / "centralized_symmetric_reference.json").open(
-        "r", encoding="utf-8"
-    ) as handle:
-        central = json.load(handle)
-    with (root / "end_to_end_ckks_iptw_validation.json").open(
-        "r", encoding="utf-8"
-    ) as handle:
-        ckks = json.load(handle)
-    return {"central": central, "ckks": ckks}
-
-
-def _write_manuscript(
-    path: Path,
-    *,
-    clean: Mapping[str, float],
-    comparison: pd.DataFrame,
-    performance: pd.DataFrame,
-    status: pd.DataFrame,
-    efficiency: pd.DataFrame,
-    bootstrap: pd.DataFrame,
-    jbi: Mapping[str, Any],
-) -> None:
-    cox = jbi["central"]["centralized_symmetric"]["cox"]
-    ckks_comparison = jbi["ckks"]["cox_comparison"]
-    max_ckks = max(float(row["absolute_difference"]) for row in ckks_comparison)
-    crossing_n = int(
-        comparison["targeted_inferential_boundary_crossed"].sum()
-    )
-    direction_n = int(
-        (
-            comparison["hr_direction_reversed"]
-            | comparison["rmst_direction_reversed"]
-        ).sum()
-    )
-    p3_10 = performance.loc[
-        performance["policy"].eq("P3")
-        & np.isclose(performance["review_budget_fraction"], 0.10)
-    ].iloc[0]
-    p3_20 = performance.loc[
-        performance["policy"].eq("P3")
-        & np.isclose(performance["review_budget_fraction"], 0.20)
-    ].iloc[0]
-    ci10 = bootstrap.loc[
-        np.isclose(bootstrap["review_budget_fraction"], 0.10)
-        & bootstrap["metric"].eq("impactful_error_recall_difference")
-    ].iloc[0]
-    ci20 = bootstrap.loc[
-        np.isclose(bootstrap["review_budget_fraction"], 0.20)
-        & bootstrap["metric"].eq("impactful_error_recall_difference")
-    ].iloc[0]
-    manuscript = f"""# Methods and Results revision
-
-## 2. Methods
-
-### 2.1 Study design and clinical benchmark
-
-We conducted a retrospective, four-center methodological study to evaluate a
-privacy-preserving federated comparative-effectiveness workflow for multicenter
-survival research. The clinical benchmark comprised 223 patients with
-muscle-invasive bladder cancer, including 140 who received an
-antibody–drug-conjugate plus immunotherapy regimen and 83 who received
-chemotherapy plus immunotherapy. Seventy-nine bladder-intact event-free survival
-(BI-EFS) events were observed. The center sizes were 70, 74, 18, and 61
-patients, respectively. The four-center structure was a logical repartition of
-a previously compiled de-identified dataset and was used to test statistical
-and engineering equivalence under controlled access boundaries. The treatment
-effect estimate is therefore a methodological benchmark rather than an
-independent clinical discovery.
-
-The target-trial specification was fixed before the federated analysis.
-Eligibility was cT2–3N0–1M0 muscle-invasive bladder cancer treated with a
-systemic-treatment-first bladder-sparing strategy after transurethral resection.
-The strategies were ADC–immunotherapy and chemotherapy–immunotherapy. Time zero
-was initiation of the index post-TURBT bladder-sparing systemic regimen.
-Follow-up extended from time zero to a BI-EFS event, loss to follow-up, or the
-data cutoff. The target contrasts were the marginal hazard ratio and the
-24-month restricted mean survival time (RMST) difference in the weighted target
-population. Treatment assignment was observational and was adjusted for
-measured baseline covariates through propensity-score weighting. Causal
-interpretation requires consistency, conditional exchangeability, positivity,
-correct model specification, and aligned time zero. Publication overlap and the
-use of the benchmark for methodological validation should be disclosed with the
-corresponding clinical study; institutional ethics statements should reproduce
-the approvals and consent waivers applicable to the source cohort.
-
-### 2.2 Target estimands and federated survival analysis
-
-All centers used the same variable definitions, reference categories, and
-model matrices. A single global propensity-score model was fitted by federated
-Newton–Raphson updates. At iteration r, center c calculated the logistic score
-vector and information matrix from its local records. The server combined only
-additive center contributions,
-
-\\[
-U(\\gamma)=\\sum_c U_c(\\gamma),\\qquad
-I(\\gamma)=\\sum_c I_c(\\gamma),
-\\]
-
-and the global parameter was updated as
-\\(\\gamma^{{(r+1)}}=\\gamma^{{(r)}}+I(\\gamma^{{(r)}})^{{-1}}U(\\gamma^{{(r)}})\\).
-No center fitted a separate propensity model for the primary analysis.
-
-After convergence, each center calculated patient-level propensity scores and
-stabilized inverse-probability-of-treatment weights locally. For a treated
-patient the unstabilized denominator was the propensity score; for a comparator
-patient it was one minus the propensity score. The numerators were the global
-treatment prevalences. The global 1st and 99th percentiles of the weight
-distribution were obtained by an aggregate-CDF rank search and were applied at
-each center. Patient-level propensity scores and weights were not transmitted.
-
-The weighted Cox model included treatment as its primary covariate. At each
-event time, centers calculated weighted risk-set sums and tied-event summaries
-locally. The server summed the center contributions and applied the Efron
-approximation to obtain the pooled score and observed information. In compact
-form,
-
-\\[
-U(\\beta)=\\sum_k\\left[d_k\\bar x_k-
-\\sum_{{l=0}}^{{d_k-1}}
-\\frac{{S_k^{{(1)}}-lE_k^{{(1)}}/d_k}}
-{{S_k^{{(0)}}-lE_k^{{(0)}}/d_k}}\\right],
-\\]
-
-where the S terms are weighted risk-set sums and the E terms are tied-event
-sums. The common treatment coefficient was exponentiated to obtain the hazard
-ratio. A tie-aware robust sandwich variance was used for the confidence interval
-and P value. Centers calculated symmetric score-residual contributions locally;
-the global meat matrix was their sum and the covariance was the inverse
-information multiplied by the meat and inverse information.
-
-Covariate balance was evaluated using pooled weighted first and second moments.
-Continuous and binary covariates used the conventional weighted standardized
-mean difference (SMD). Multicategory variables used the generalized SMD
-implemented in the frozen code as the square root of the quadratic form in the
-vector of treatment-group category-proportion differences, with the pooled
-multinomial covariance generalized inverse. The largest post-weighting SMD or
-generalized SMD was retained as the global balance diagnostic. Effective sample
-size was \\((\\sum_i w_i)^2/\\sum_i w_i^2\\).
-
-For weighted survival, each center evaluated weighted risk and event totals on
-the canonical 0.01-month grid. Aggregated totals yielded the pooled weighted
-Kaplan–Meier curve. RMST through 24 months was the integral of the pooled
-survival function; the reported contrast was ADC–immunotherapy minus
-chemotherapy–immunotherapy. Event times were converted by the frozen canonical
-time protocol rather than reformatted during this analysis.
-
-Before every model fit, each center applied the same deterministic input
-contract. The propensity covariates, treatment indicator, BI-EFS time, and event
-indicator had to be present for a record to enter the analysis model. In
-controlled missingness scenarios, incomplete records were excluded by this
-frozen complete-case rule; the raw count, analysis count, number excluded, and
-exclusion proportion were retained as center-level diagnostics. The clean
-benchmark had no such loss. ECOG performance status was canonicalized to the
-predefined integer categories after complete-case selection, treatment and event
-indicators were converted to integers, and BI-EFS time was converted to months
-and rounded to 0.001 month. No later output-format rounding was fed back into
-propensity, weight, risk-set, variance, balance, or survival calculations.
-Categorical levels and reference groups were learned from the clean data
-dictionary and then frozen; a center could not silently introduce an alternate
-coding during a stress-test fit.
-
-The propensity and Cox solvers used the frozen maximum-iteration and convergence
-criteria, identical center order, and double-precision arithmetic. No
-regularization term, FedAvg approximation, center-specific propensity model, or
-intermediate decimal truncation was introduced. A fit was nonestimable if a
-center had no complete analysis records, the pooled complete-case count fell
-below the prespecified minimum, the propensity or Cox optimizer failed, or a
-required information matrix could not be used. These failures were outcomes of
-the stress test and were not replaced by a new random seed. The same Efron event
-grid was used for the model-based treatment coefficient and the tie-aware
-robust residual calculation, preventing a mismatch between the point estimate
-and sandwich variance.
-
-Balance and survival summaries were recomputed after every controlled
-modification because treatment misclassification can alter the propensity
-model, stabilized numerators, global truncation limits, and all downstream
-weights. Consequently, the stress test did not hold the clean weights fixed.
-Likewise, an outcome recoding changed the event sets used for Cox and weighted
-survival, even though the recorded follow-up time remained unchanged. RMST was
-computed from pooled global risk and event totals, not by averaging four
-center-specific RMST estimates. This distinction was important for the small
-and unequal center sizes and maintained equivalence with the centralized pooled
-risk-set estimand.
-
-### 2.3 Statistic-level CKKS aggregation
-
-The encrypted implementation protected center-additive intermediate statistics,
-not patient-level nonlinear computation. Each center retained patient records,
-constructed its model matrix, evaluated the logistic nonlinearity, calculated
-weights, and formed local Cox, balance, robust-variance, and survival summaries.
-The following quantities were encrypted before transmission: propensity-score
-gradients and information matrices; aggregate-CDF counts used to bracket global
-weight quantiles; Cox risk-set and tied-event sums; final score and information
-contributions; robust sandwich-meat matrices; weighted continuous moments and
-category counts; and weighted survival risk, event, and squared-weight sums.
-
-The aggregation server held no CKKS secret key and added ciphertexts in the
-public context. A trusted coordinator held the single secret key and decrypted
-global aggregates needed for iterative updates and final inference. CKKS was
-used predominantly for addition and low-depth scalar operations; matrix
-inversion, model updates, and other nonlinear operations were performed on
-decrypted global aggregates or locally at centers. This design does not
-constitute patient-level fully homomorphic analysis. It also does not protect
-against a malicious client submitting arbitrary statistics, collusion involving
-the coordinator, coordinator compromise, or inference from the released final
-global estimates.
-
-### 2.4 Center data-integrity and analytic-fitness assessment
-
-We separated two questions that had been conflated in earlier development.
-Data integrity was classified as Pass, Verify, or Hold. Pass required no
-critical missingness, illegal coding, or logical conflict. Verify denoted a
-missingness, outcome, treatment, or time issue requiring local source
-confirmation but not yet invalidating the analysis. Hold was reserved for
-unverifiable critical fields, severe logical conflicts, or confirmed errors
-that made the current analysis noncredible.
-
-Analytic fitness was classified independently as Supported, Restricted
-estimand, or Unsupported. Supported indicated adequate follow-up, events, and
-treatment overlap for the prespecified estimand. Restricted estimand indicated
-authentic but limiting data, such as insufficient 24-month follow-up, a need for
-a shorter RMST horizon, or serious center heterogeneity requiring a narrower
-target population. Unsupported denoted absence of common support, insufficient
-group size or events, or failure of identification for the current estimand.
-The assessment included missingness, logical consistency, reverse-Kaplan–Meier
-follow-up maturity, group-specific risk-set support, treatment prevalence,
-propensity-score extremes, effective sample size, and residual balance.
-Censoring was not treated as an error by itself; positivity limitations were
-not labeled data errors; and center influence was not interpreted as proof of
-incorrect data.
-
-### 2.5 Tiered local source-verification policies
-
-Four fixed-budget policies were evaluated. P0 used stratified random review with
-coverage across centers, treatment groups, and event states. P1 applied
-deterministic rule priority to critical missingness, illegal codes, event/event-
-type conflicts, nonpositive time, early censoring, baseline missingness, and
-extreme time values, with random filling when the rule list was shorter than the
-budget. P2 used the frozen effect-priority score, which combined transparent
-local components for deterministic rule severity, propensity/treatment
-compatibility, approximate log-hazard influence, sandwich-meat contribution,
-and RMST influence. Effect prioritization operated only after the aggregate
-audit triggered a center and domain; otherwise its budget was filled randomly.
-
-P3 was a tiered hybrid. A fixed sentinel fraction was allocated to the same
-stratified random order, and the remaining records were allocated to rule and
-effect priorities, with deduplication and deterministic random filling. H20,
-with a 20% sentinel allocation, was selected in development as a benchmark
-instantiation because its important-error recall was within one percentage
-point of the best candidate and the prespecified tie rule selected the lower
-sentinel fraction. H20, H30, and H40 all slightly exceeded the provisional 10%
-unnecessary-Hold criterion. H20 was therefore not interpreted as a generally
-optimal allocation. The final operational recommendation was domain-adaptive:
-rules for directly observable errors, effect priority for possible event
-under-ascertainment or high-influence records, and random sentinels for event
-over-ascertainment, treatment misclassification, and untriggered errors.
-
-An aggregate trigger initiated verification but did not establish that any
-record was wrong. The flagged center and data domain only determined where the
-effect-priority component could operate; rule review could still select
-directly observable inconsistencies, and the sentinel component remained
-distributed across the full cohort. Each policy consumed exactly the same
-total-cohort budget. Duplicate selections across rule, effect, and sentinel
-orders were removed before filling the remaining quota, so 10% and 20% always
-meant 23 and 45 distinct records, respectively. If an audit did not trigger,
-the effect allocation was transferred to the deterministic stratified-random
-order rather than treated as zero workload.
-
-The simulated source-verification step represented a local chart or source-data
-check performed by the originating center. Only records known from the
-injection manifest to be erroneous were restored; reviewing a correct but
-high-influence record did not change it and did not count as an error
-detection. After local correction, centers recomputed all affected summaries
-and the pooled analysis was rerun. The central output contained the review
-status and new aggregate statistics, not the reviewed patient identities. A
-Hold decision therefore meant that the current data or estimand could not yet
-support the requested analysis; it did not authorize automatic deletion of a
-center. The adjudication pathway required local confirmation, correction when
-warranted, federated re-estimation, and explicit recording of any remaining
-integrity, overlap, heterogeneity, or follow-up limitation.
-
-### 2.6 Controlled error-injection development and held-out validation
-
-The final policy evaluation comprised 720 development scenarios and 2,160
-independent validation scenarios. Five clinically interpretable data-error
-domains were used: baseline covariate missingness, early follow-up loss, outcome
-under-ascertainment, outcome over-ascertainment, and treatment
-misclassification. Error proportions were 5%, 10%, and 20%, and validation used
-independent fixed seeds. P0–P3 reviewed exactly 12, 23, or 45 records,
-corresponding to 5%, 10%, or 20% of the 223-record cohort. In the simulation,
-local source verification was an oracle operation: a reviewed injected error
-was known and restored to its clean value. This device measured prioritization
-performance and does not represent automatic error discovery or correction.
-
-Three hundred held-out error-free heterogeneity scenarios evaluated case-mix
-shift, treatment preference, and administrative follow-up shortening. These
-negative controls measured false data-error classification and whether true
-analytic limitations were assigned to the appropriate non-integrity category.
-Development and validation seed namespaces were disjoint. Technical failures
-were retained rather than replaced.
-
-For each controlled-error scenario, the injection manifest was available only
-to the evaluation code and served as ground truth for recall calculations.
-Policy construction did not use the manifest. Review orders were generated
-from the corrupted dataset, the frozen rule definitions, the frozen effect
-components, and deterministic seed namespaces. Development data were used only
-for the prespecified H20/H30/H40 selection; held-out validation could not change
-component weights, thresholds, sentinel allocation, tie rules, or review
-budgets. Scenario-level results included unsuccessful fits, untriggered
-scenarios, and unrecovered errors in the denominator. Thus conditional
-performance among triggered scenarios was supplementary and did not replace
-the unconditional fixed-budget results.
-
-### 2.7 Targeted single-center corruption stress test
-
-The publication-freeze supplement evaluated three semantic error domains:
-outcome under-ascertainment (event 1 to 0 with time unchanged), outcome
-over-ascertainment (event 0 to 1 with time unchanged and legal event category
-1), and treatment misclassification (treatment labels swapped with other
-variables unchanged). One center was modified at a time, and the absolute
-budgets were one, two, and three records.
-
-For every eligible record, we first applied a single controlled modification to
-the clean data and reran the complete frozen propensity, weighting, Cox,
-variance, balance, effective-sample-size, and RMST chain. A fixed influence
-score was the maximum of the absolute log-hazard change divided by the Stage 1
-97.5th-percentile clean threshold and the absolute RMST change divided by its
-corresponding threshold. Records were ordered first by inferential-boundary
-crossing, then by the influence score, absolute log-hazard change, absolute
-RMST change, and a fixed-seed tie breaker. The top k clean-data positions
-defined targeted scenarios; rankings were not updated after each modification.
-Patient-level rankings were neither written to disk nor exported.
-
-For each center, domain, and k combination, 100 fixed-seed random selections of
-k eligible records formed the reference distribution. We compared absolute
-log-hazard and RMST changes, random-distribution percentiles, CI/P boundary
-crossing, direction reversal, nonestimability, balance, and effective sample
-size. P0–P3 were then applied to the 36 targeted scenarios at the fixed 10% and
-20% review budgets. Complete restoration of all modified records was required
-to return every primary statistic to the clean benchmark within 1×10^-5. This
-was a supplemental worst-case data-integrity stress test, not a malicious-
-client or Byzantine experiment.
-
-### 2.8 Outcomes and statistical evaluation
-
-Error yield was the number of reviewed injected errors divided by the number of
-records reviewed. Error recall was the number of reviewed injected errors
-divided by all injected errors. Impactful-error metrics were restricted to
-scenarios meeting at least one prespecified criterion: CI/P boundary crossing,
-absolute log-hazard or RMST change beyond its frozen clean envelope, maximum
-SMD above 0.20, an effective-sample-size loss above 25%, or nonestimability.
-Recovery for a scalar estimand was
-\\(1-|\\hat\\theta_{{post}}-\\hat\\theta_{{clean}}|/
-|\\hat\\theta_{{corrupt}}-\\hat\\theta_{{clean}}|\\) when the denominator was
-informative. Inferential-state recovery required restoration of significance,
-hazard-ratio direction, and RMST direction. Results were also classified as
-recovered, partially recovered, unresolved, or worse after review.
-
-Fixed-budget efficiency was expressed as the additional number of impactful
-scenarios recovered by a strategy relative to P0 per 100 records reviewed by
-that strategy. We did not use median workload reduction because P0 and P3
-reviewed the same number of records. P3-versus-P0 uncertainty was estimated
-with 2,000 fixed-seed percentile bootstrap repetitions. Scenario identifier was
-the resampling cluster, and clusters were sampled within error domain, affected
-center, error proportion, and mechanism. Nonestimable bootstrap ratios were
-retained as failures and their seeds were not replaced.
-
-For the targeted-versus-random comparison, the empirical percentile was the
-percentage of the 100 estimable random absolute effects that did not exceed the
-targeted absolute effect. The amplification ratio divided the targeted absolute
-change by the corresponding random median; a ratio was left nonestimable when
-the random median was zero. Boundary crossing was evaluated against the frozen
-clean state separately for the upper confidence limit and the two-sided
-P-value, and jointly for the prespecified significant-benefit conclusion.
-Direction reversal required HR to cross 1 or the RMST difference to cross zero.
-Minimum k was searched only over one, two, and three records. A missing crossing
-was reported as “no crossing within k≤3” rather than extrapolated.
-
-### 2.9 Reproducibility
-
-The analysis used frozen Python implementations for the clinical estimands and
-verification policies. The publication-freeze package contains the aggregate
-scenario parquet, the six-sheet result workbook, the executable configuration,
-and this methods/results revision. It does not contain patient-level data,
-record locations, or patient-level influence rankings. Source and output hashes,
-runtime versions, and complete verification reports are retained in the
-repository package rather than expanded in the article.
-
-## 3. Results
-
-### 3.1 Clinical benchmark and privacy-preserving reproduction
-
-The benchmark included 223 patients and 79 BI-EFS events. The frozen weighted
-Cox estimate was HR {clean['hr']:.3f} (95% CI {clean['ci_lower']:.3f}–
-{clean['ci_upper']:.3f}; P={clean['p_value']:.4f}). The 24-month weighted RMST
-difference was {clean['rmst_difference_24m']:.3f} months in favor of
-ADC–immunotherapy. The maximum post-weighting SMD was {clean['max_smd']:.3f};
-age remained above the conventional 0.10 threshold, reflecting residual
-imbalance already present in the centralized weights rather than an error
-introduced by federation or encryption.
-
-The centralized symmetric and plain-federated estimates agreed to substantially
-better than 10^-5 for the treatment coefficient, HR, robust standard error,
-confidence interval, P value, maximum SMD, and 24-month RMST difference. The
-statistic-level CKKS implementation also reproduced the frozen analysis within
-a clinically negligible tolerance; the largest absolute Cox comparison
-difference was {max_ckks:.2e}. All prespecified encrypted propensity, quantile,
-Cox, robust-variance, balance, and weighted-survival checks passed. These
-results establish numerical preservation of the specified workflow, not
-patient-level fully homomorphic analysis or immunity to malicious clients.
-
-### 3.2 Data integrity and analytic fitness of the clean benchmark
-
-The clean benchmark contained no missing critical fields, illegal event
-encoding, nonpositive follow-up time, or event/event-type conflict. Follow-up
-maturity, treatment overlap, and residual balance varied by center. The
-smallest center had only 18 patients and structurally limited treatment support;
-this finding was classified as an analytic-fitness/positivity limitation rather
-than as a data-integrity failure. Administrative follow-up limitations and
-verified case-mix differences were handled similarly.
-
-After two-axis remapping, H1 case-mix scenarios were Data-integrity Pass and
-Analytic-fitness Supported with heterogeneity analysis indicated. H2 treatment-
-preference scenarios were Data-integrity Pass and Restricted estimand because
-of structural overlap limitations. H3 administrative-follow-up scenarios were
-Data-integrity Pass and Restricted estimand because the 24-month horizon was
-not uniformly supported. The data-integrity false-Hold rate was 0% for all
-three classes, and correct limitation classification was 100%. This eliminated
-the earlier semantic ambiguity in which an overall Hold could arise from
-authentic heterogeneity or follow-up limitations.
-
-### 3.3 Development and independent validation of tiered source verification
-
-All 720 development, 2,160 held-out validation, and 300 held-out heterogeneity
-scenarios completed without technical failure. At the 10% development budget,
-the H20 benchmark achieved 25.1% impactful-error recall, compared with 24.2%
-for H30 and 22.6% for H40. The difference from the best candidate was below the
-prespecified one-percentage-point tie margin, so the lower sentinel allocation
-was selected. All three candidates slightly missed the provisional 10%
-unnecessary-Hold threshold; H20's development value was 10.7%.
-
-Relative to P0, P3 increased impactful-error recall at 10% by
-{ci10['point_estimate']:.3f} (95% bootstrap interval
-{ci10['percentile_95_ci_lower']:.3f} to
-{ci10['percentile_95_ci_upper']:.3f}) and at 20% by
-{ci20['point_estimate']:.3f} ({ci20['percentile_95_ci_lower']:.3f} to
-{ci20['percentile_95_ci_upper']:.3f}). The fixed-budget efficiency analysis,
-rather than a workload-reduction claim, quantified how many additional
-impactful scenarios were recovered per 100 reviews. No single policy dominated
-across domains.
-
-### 3.4 Error-domain-specific performance
-
-Deterministic rules were most effective for directly observable baseline
-missingness and obvious early follow-up anomalies. At the 20% budget, P3
-recalled 100% and 97.6% of all errors in those domains and restored the
-inferential state in all impactful scenarios. Effect-aware prioritization was
-most useful for outcome under-ascertainment: P3 recalled 58.0% of all injected
-records and 67.2% of impactful records at 20%, with median log-hazard and RMST
-recovery of 85.7% and 89.9%, respectively.
-
-Outcome over-ascertainment and treatment misclassification were less observable
-from deterministic and influence-based signals. At 20%, P3 recalled 31.1% and
-27.6% of all injected records in these domains; impactful-error recall was
-25.5% and 21.5%. Their median RMST recovery remained limited, particularly for
-outcome over-ascertainment. The stratified random sentinel independently found
-errors in untriggered impactful scenarios, demonstrating why random review
-could not be removed from a tiered policy. These findings support complementary
-verification components and do not support a universal anomalous-center
-detector.
-
-### 3.5 Correction, re-estimation, and residual adjudication
-
-Confirmed errors were corrected only at the originating center, after which the
-federated analysis was rerun. Complete restoration returned HR, robust standard
-error, confidence limits, P value, RMST, balance, and effective sample size to
-the clean benchmark within 1×10^-5. Partial review yielded a mixture of
-recovered, partially recovered, unresolved, and occasionally worse estimates;
-unreviewed injected errors were retained in all denominators. Centers were not
-automatically excluded. Remaining concerns were adjudicated separately as
-residual data risk, verified heterogeneity, positivity limitation, or follow-up
-limitation.
-
-At the Stage 3 20% budget, P3 recovered 1290 of 2160 validation rows to the
-predefined recovered class, with 357 partially recovered, 220 unresolved, and
-293 worse after review. These counts show that verification improved selected
-outcomes without eliminating residual risk. The appropriate implementation is
-therefore audit initiation, local source confirmation, correction of confirmed
-errors, federated re-estimation, and explicit adjudication—not automatic
-quarantine or deletion.
-
-### 3.6 Targeted single-center corruption stress test
-
-The supplemental experiment completed all {len(comparison)} targeted
-center-domain-budget combinations and {len(comparison)*100} random references.
-Targeted selection produced CI/P boundary crossing in {crossing_n} combinations
-within the three-record budget and produced {direction_n} HR or RMST direction
-reversals. Where no crossing occurred, the result was retained as no crossing
-within the prespecified budget rather than increasing k. Targeted effects
-generally occupied the upper tail of their corresponding random distributions,
-confirming that random injection alone understated selected worst-case
-perturbations.
-
-At the 10% budget, P3 reviewed {int(p3_10['reviewed_corrupted_records'])} of
-{int(p3_10['targeted_error_records'])} targeted corrupted records
-({_fmt_pct(p3_10['error_recall'])}); at 20% it reviewed
-{int(p3_20['reviewed_corrupted_records'])} of
-{int(p3_20['targeted_error_records'])}
-({_fmt_pct(p3_20['error_recall'])}). Median log-hazard recovery was
-{_fmt_pct(p3_10['median_loghr_recovery'])} and
-{_fmt_pct(p3_20['median_loghr_recovery'])}, and median RMST recovery was
-{_fmt_pct(p3_10['median_rmst_recovery'])} and
-{_fmt_pct(p3_20['median_rmst_recovery'])}, respectively. Complete correction
-of every targeted scenario restored the frozen analysis within 1×10^-5. The
-targeted test strengthens the fragility assessment but does not alter the main
-conclusion that rules, effect priority, and random sentinels address different
-error mechanisms.
-"""
-    path.write_text(manuscript, encoding="utf-8")
 
 
 def _cleanup_output(output_dir):
@@ -2242,7 +1633,7 @@ def main() -> None:
         stage3_workbook,
         stage3_parquet,
         Path(config["jbi_v3_dir"]) / "centralized_symmetric_reference.json",
-        Path(config["jbi_v3_dir"]) / "end_to_end_ckks_iptw_validation.json",
+        Path(config["jbi_v3_dir"]) / "end_to_end_lom_iptw_validation.json",
         config_path,
         script_path,
         batch_path,
@@ -2550,7 +1941,7 @@ def main() -> None:
         )
     qc = pd.DataFrame(qc_rows)
 
-    print("[7/9] workbook generation with all-sheet renders", flush=True)
+    print("[7/9] write results workbook", flush=True)
     workbook_path = output_dir / "targeted_stress_results.xlsx"
     payload = _workbook_payload(
         comparison,
@@ -2570,10 +1961,9 @@ def main() -> None:
         Path(args.qa_dir).resolve() if args.qa_dir else None,
     )
 
-    print("[8/9] report and Methods/Results revision", flush=True)
-    jbi = _load_jbi_values(config)
+    print("[8/9] targeted stress report", flush=True)
     report_path = output_dir / "publication_freeze_report.md"
-    manuscript_path = output_dir / "manuscript_methods_results_revision.md"
+    random_reference_count = int(scenario_rows["scenario_type"].eq("random_reference").sum())
     _write_report(
         report_path,
         comparison=comparison,
@@ -2583,17 +1973,9 @@ def main() -> None:
         efficiency=efficiency,
         bootstrap=bootstrap,
         restoration=restoration,
+        random_reference_count=random_reference_count,
+        restoration_tolerance=float(config["clinical_numerical_tolerance"]),
         hashes=hashes,
-    )
-    _write_manuscript(
-        manuscript_path,
-        clean=clean,
-        comparison=comparison,
-        performance=performance,
-        status=status,
-        efficiency=efficiency,
-        bootstrap=bootstrap,
-        jbi=jbi,
     )
 
     print("[9/9] final directory and content QC", flush=True)
@@ -2606,27 +1988,17 @@ def main() -> None:
         )
     if len(pd.ExcelFile(workbook_path).sheet_names) != 6:
         raise AssertionError("Workbook does not contain exactly six sheets.")
-    manuscript_words = len(manuscript_path.read_text(encoding="utf-8").split())
-    if not 3500 <= manuscript_words <= 4500:
-        raise AssertionError(
-            f"Methods/Results word count outside controlled range: {manuscript_words}"
-        )
     print(
         json.dumps(
             {
                 "status": "PASS",
                 "elapsed_seconds": time.perf_counter() - started,
                 "targeted_scenarios": len(comparison),
-                "random_references": int(
-                    scenario_rows["scenario_type"].eq(
-                        "random_reference"
-                    ).sum()
-                ),
+                "random_references": random_reference_count,
                 "verification_rows": len(verification),
                 "bootstrap_repetitions": int(
                     config["cluster_bootstrap"]["repetitions"]
                 ),
-                "manuscript_words": manuscript_words,
                 "output_files": sorted(final_names),
                 "generated_at_utc": datetime.now(timezone.utc).isoformat(),
             },

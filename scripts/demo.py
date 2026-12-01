@@ -9,15 +9,13 @@ from scipy.special import expit
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'python'))
 from centralized.symmetric_reference import _centralized_symmetric, _plain_federated_symmetric, _cox_summary
-from client.federated_iptw import CKKSFederatedIPTWClient
-from client.ckks_client import BalanceStatisticsLayout, WeightedSurvivalStatisticsLayout
-from coordinator.ckks_auxiliary import secure_aggregate_balance, secure_aggregate_weighted_survival
-from coordinator.ckks_coordinator import fit_ckks_federated_cox
+from client.federated_iptw import ProtectedIPTWClient
+from client.protected_client import BalanceStatisticsLayout, WeightedSurvivalStatisticsLayout
+from coordinator.protected_auxiliary import secure_aggregate_balance, secure_aggregate_weighted_survival
+from coordinator.protected_coordinator import fit_secure_federated_cox
 from coordinator.federated_iptw_coordinator import fit_encrypted_federated_propensity, secure_linear_quantiles
-from crypto.ckks import CKKSKeyAuthority
-from evaluation.ckks_validation import load_ckks_parameters
+from crypto.lom import Backend, load_lom_parameters
 from evaluation.metrics import load_experiment_config, aggregate_balance_statistics, aggregate_weighted_survival_statistics
-from server.ckks_server import CKKSCoxAggregationServer
 
 
 def generate_frames(seed=991, n=400):
@@ -47,22 +45,21 @@ def generate_frames(seed=991, n=400):
     return {cid: frame.reset_index(drop=True) for cid, frame in d.groupby('center_id')}
 
 
-def run(frames=None, *, seed=991, output_dir=None, check_reference=True, verbose=True):
+def run(frames=None, *, seed=991, output_dir=None, check_reference=True, verbose=True, input_label=None):
     started = time.perf_counter()
     experiment, _ = load_experiment_config(ROOT / 'config/experiment.yaml')
-    parameters, ckks_config = load_ckks_parameters(ROOT / 'config/ckks.yaml')
-    ps_config = ckks_config['federated_propensity']
+    parameters, lom_config = load_lom_parameters(ROOT / 'config/lom.yaml')
+    ps_config = lom_config['federated_propensity']
     frames = generate_frames(seed=seed) if frames is None else frames
     print('centralized and plain federated PS/IPTW/Cox', flush=True)
     central, pooled = _centralized_symmetric(frames, experiment, ps_config)
     plain, plain_weights = _plain_federated_symmetric(frames, experiment, ps_config)
-    authority = CKKSKeyAuthority(parameters)
-    server = CKKSCoxAggregationServer(authority.public_context_bytes)
-    clients = [CKKSFederatedIPTWClient(cid, frame, columns=experiment['columns'],
+    authority = server = Backend(parameters, audit=True)
+    clients = [ProtectedIPTWClient(cid, frame, columns=experiment['columns'],
                covariates=experiment['cox']['covariates'], balance_config=experiment['balance'],
                public_context_bytes=authority.public_context_bytes, parameters=parameters)
                for cid, frame in frames.items()]
-    print('encrypted propensity fit and pooled weight quantiles', flush=True)
+    print('LOM propensity fit and pooled weight quantiles', flush=True)
     ps, ps_telemetry = fit_encrypted_federated_propensity(clients, server=server, authority=authority,
         max_iterations=ps_config['max_iterations'], tolerance=ps_config['optimization_tolerance'])
     qlo, qhi = ps_config['quantile_lower'], ps_config['quantile_upper']
@@ -70,11 +67,11 @@ def run(frames=None, *, seed=991, output_dir=None, check_reference=True, verbose
         search_min=ps_config['secure_rank_search_min'], search_max=ps_config['secure_rank_search_max'],
         search_iterations=ps_config['secure_rank_search_iterations'], server=server, authority=authority,
         telemetry=ps_telemetry)
-    cox_clients = [c.finalize_ckks_cox_client(lower_threshold=quantiles[qlo], upper_threshold=quantiles[qhi],
+    cox_clients = [c.finalize_protected_cox_client(lower_threshold=quantiles[qlo], upper_threshold=quantiles[qhi],
                    public_context_bytes=authority.public_context_bytes) for c in clients]
-    print('encrypted Cox, robust variance, balance and weighted survival', flush=True)
-    fitted, _, aggregated = fit_ckks_federated_cox(cox_clients, server=server, authority=authority,
-        max_iter=experiment['cox']['max_iter'], tolerance=ckks_config['optimization_tolerance'],
+    print('LOM Cox, robust variance, balance and weighted survival', flush=True)
+    fitted, _, aggregated = fit_secure_federated_cox(cox_clients, server=server, authority=authority,
+        max_iter=experiment['cox']['max_iter'], tolerance=lom_config['optimization_tolerance'],
         robust=True, robust_tie_center_order=list(frames), robust_method='efron_tie_aware')
     layout = BalanceStatisticsLayout(continuous_names=tuple(experiment['balance']['continuous']),
         binary_names=tuple(experiment['balance']['binary']),
@@ -97,7 +94,7 @@ def run(frames=None, *, seed=991, output_dir=None, check_reference=True, verbose
         difference = float(np.max(np.abs(x - y)))
         checks.append({'check': label, 'max_abs_difference': difference, 'tolerance': tolerance,
                        'pass': bool(np.isfinite(x).all() and np.isfinite(y).all() and difference <= tolerance)})
-    for name, result, tolerance in [('plain', plain, 1e-8), ('ckks', encrypted, 1e-6)]:
+    for name, result, tolerance in [('plain', plain, 1e-8), ('lom', encrypted, 1e-6)]:
         for metric in ['logHR', 'HR', 'robust_SE', 'CI_lower', 'CI_upper', 'P_value']:
             check(f'{name}/{metric}', result['cox'][metric], central['cox'][metric], tolerance)
         check(f'{name}/propensity', result['propensity_parameters'], central['propensity_parameters'], tolerance)
@@ -109,20 +106,24 @@ def run(frames=None, *, seed=991, output_dir=None, check_reference=True, verbose
         a = pd.DataFrame(result['SMD_rows']).set_index('variable')['SMD_after_IPTW'].sort_index()
         b = pd.DataFrame(central['SMD_rows']).set_index('variable')['SMD_after_IPTW'].sort_index()
         if not a.index.equals(b.index): raise AssertionError('Balance variables differ')
-        check(f'{name}/balance', a, b, 1e-3 if name == 'ckks' else tolerance)
+        check(f'{name}/balance', a, b, 1e-3 if name == 'lom' else tolerance)
     check('plain/individual_weights', [plain_weights[i] for i in pooled.patient_id], pooled.iptw_symmetric, 1e-8)
-    ckks_weights = {str(pid): float(weight) for c in cox_clients
+    lom_weights = {str(pid): float(weight) for c in cox_clients
                     for pid, weight in zip(c._plain_client._data.patient_id, c._plain_client._data.iptw_federated)}
-    check('ckks/individual_weights', [ckks_weights[i] for i in pooled.patient_id], pooled.iptw_symmetric, 1e-6)
-    if server.has_secret_key or not fitted['converged']: raise AssertionError('CKKS role/convergence gate failed')
-    output = {'data': 'Generated toy cohort only; no clinical inputs or fitted clinical distributions',
+    check('lom/individual_weights', [lom_weights[i] for i in pooled.patient_id], pooled.iptw_symmetric, 1e-6)
+    if not fitted['converged']: raise AssertionError('LOM role/convergence gate failed')
+    if not all(x['all_fixed_point_integers_exact'] for x in authority.audit_checks):
+        raise AssertionError('LOM fixed-point integer recovery failed')
+    output = {'data': input_label or 'Generated toy cohort only; no clinical inputs or fitted clinical distributions',
+              'integer_sums_exact': True, 'rounds': len(authority.rows),
+              'cdf_rounds': ps_telemetry.secure_rank_rounds,
               'seed': seed, 'n': sum(map(len, frames.values())), 'centers': len(frames),
               'scope': 'In-process full PS, IPTW quantiles, Cox, robust variance, balance, KM/RMST; not hospital deployment or clinical-number reproduction',
-              'centralized': central['cox'], 'plain_federated': plain['cox'], 'ckks_federated': encrypted['cox'],
+              'centralized': central['cox'], 'plain_federated': plain['cox'], 'lom_federated': encrypted['cox'],
               'checks': checks, 'all_checks_pass': all(c['pass'] for c in checks),
               'elapsed_seconds': time.perf_counter() - started}
     output['rmst_24'] = {name: result['weighted_RMST']['24']['difference_ADC_minus_Chemo']
-                         for name, result in [('centralized', central), ('plain_federated', plain), ('ckks_federated', encrypted)]}
+                         for name, result in [('centralized', central), ('plain_federated', plain), ('lom_federated', encrypted)]}
     if check_reference:
         fixture = json.loads((ROOT / 'expected_outputs/synthetic_summary.json').read_text())
         for metric, value in fixture['cox'].items():

@@ -2548,6 +2548,10 @@ def main() -> None:
     parser.add_argument("--config", default="audit_v3_config.yaml")
     parser.add_argument("--workers", type=int)
     parser.add_argument(
+        "--lock-published-policy", action="store_true",
+        help="Hold H20 fixed during a separate recalibration sensitivity analysis.",
+    )
+    parser.add_argument(
         "--qa-dir",
         help="External directory for temporary all-sheet workbook renders.",
     )
@@ -2594,6 +2598,9 @@ def main() -> None:
         "Stage 1 audit_pilot.py": _sha256(first_script),
         "Stage 1 audit_config.yaml": _sha256(first_config_path),
         "Stage 1 audit_results.xlsx": _sha256(first_workbook),
+        "Stage 1 calibration reference": _sha256(
+            first_stage_dir / "publication_consistent_reference.json"
+        ),
         "Stage 2 audit_v2.py": _sha256(second_script),
         "Stage 2 audit_v2_config.yaml": _sha256(second_config),
         "Stage 2 audit_v2_results.xlsx": _sha256(second_workbook),
@@ -2603,6 +2610,7 @@ def main() -> None:
     }
     protocol_config = copy.deepcopy(config)
     protocol_config["selected_hybrid_policy"] = None
+    protocol_config["lock_published_policy"] = args.lock_published_policy
     compatibility = hashlib.sha256(
         json.dumps(
             {
@@ -2827,6 +2835,18 @@ def main() -> None:
         )
     )
     configured_selected = config.get("selected_hybrid_policy")
+    if args.lock_published_policy:
+        if configured_selected != "H20":
+            raise ValueError("Recalibration sensitivity requires the published H20 policy.")
+        development_selected = selected
+        selected = configured_selected
+        policy_summary["development_selected_under_new_calibration"] = policy_summary["selected"]
+        policy_summary["selected"] = policy_summary["candidate_policy"].eq(selected)
+        selection_reason += (
+            f" Recalibrated development selected {development_selected}. "
+            f"Holdout used the published {selected} by design."
+        )
+        print(f"[recalibration] development selected {development_selected}; holdout locked to {selected}", flush=True)
     if configured_selected not in [None, "None", "null", ""]:
         if str(configured_selected) != selected:
             raise RuntimeError(

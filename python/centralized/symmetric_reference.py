@@ -382,10 +382,10 @@ def _numeric_comparison(
 
 def run(
     experiment_path: str | Path = "config/experiment.yaml",
-    ckks_path: str | Path = "config/ckks.yaml",
+    lom_config_path: str | Path = "config/lom.yaml",
 ) -> dict[str, Any]:
     experiment, root = load_experiment_config(experiment_path)
-    with Path(ckks_path).resolve().open("r", encoding="utf-8") as handle:
+    with Path(lom_config_path).resolve().open("r", encoding="utf-8") as handle:
         propensity_config = yaml.safe_load(handle)["federated_propensity"]
     frames = _load_frames(experiment, root)
     centralized, pooled = _centralized_symmetric(
@@ -450,12 +450,12 @@ def run(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--experiment", default="config/experiment.yaml")
-    parser.add_argument("--ckks", default="config/ckks.yaml")
+    parser.add_argument("--lom-config", default="config/lom.yaml")
     parser.add_argument(
         "--output", default="results/jbi_v2/centralized_symmetric_reference.json"
     )
     args = parser.parse_args()
-    payload = run(args.experiment, args.ckks)
+    payload = run(args.experiment, args.lom_config)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(

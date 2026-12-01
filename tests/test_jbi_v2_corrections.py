@@ -15,7 +15,6 @@ from centralized.symmetric_reference import (
 )
 from evaluation.fixed_seed_bootstrap import run as run_fixed_bootstrap
 from evaluation.metrics import load_experiment_config
-from evaluation.round_accounting import run as run_round_accounting
 from simulation.dgp import generate_multicenter_data, load_pilot_configuration
 from simulation.methods import compare_m4_to_m1, fit_m1_centralized, fit_m4_plain_federated
 
@@ -24,14 +23,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _propensity_config() -> dict:
-    with (ROOT / "config" / "ckks.yaml").open("r", encoding="utf-8") as handle:
+    with (ROOT / "config" / "lom.yaml").open("r", encoding="utf-8") as handle:
         return yaml.safe_load(handle)["federated_propensity"]
 
 
 def test_centralized_symmetric_is_primary_and_lifelines_is_secondary() -> None:
     result = run_symmetric_reference(
         ROOT / "config" / "experiment.yaml",
-        ROOT / "config" / "ckks.yaml",
+        ROOT / "config" / "lom.yaml",
     )
     assert result["centralized_vs_plain_all_pass"] is True
     assert result["propensity_coefficient_max_abs_difference"] < 1e-10
@@ -102,7 +101,7 @@ def test_synthetic_m1_and_m4_use_the_same_symmetric_convention() -> None:
 def test_fixed_seed_bootstrap_does_not_replace_attempts() -> None:
     result = run_fixed_bootstrap(
         ROOT / "config" / "experiment.yaml",
-        ROOT / "config" / "ckks.yaml",
+        ROOT / "config" / "lom.yaml",
         replicates=2,
         base_seed=20260720,
     )
@@ -110,14 +109,3 @@ def test_fixed_seed_bootstrap_does_not_replace_attempts() -> None:
     assert result["fixed_seed_first"] == 20260721
     assert result["fixed_seed_last"] == 20260722
     assert result["primary_success_count"] + result["primary_failure_count"] == 2
-
-
-def test_encrypted_round_accounting_excludes_timeout_probe() -> None:
-    result = run_round_accounting(
-        ROOT / "tests" / "fixtures" / "in_process_rounds.json",
-        ROOT / "tests" / "fixtures" / "six_process_rounds.json",
-    )
-    assert result["in_process"]["total_encrypted_analytical_rounds"] == 56
-    assert result["in_process"]["accounting_matches_telemetry"] is True
-    assert result["six_process"]["total_encrypted_analytical_rounds"] == 7
-    assert result["six_process"]["timeout_probe_counted_as_analytical_round"] is False

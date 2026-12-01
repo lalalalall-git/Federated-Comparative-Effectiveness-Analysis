@@ -1,12 +1,9 @@
 cff-version: 1.2.0
-message: "Please cite this software using the version-specific DOI and cite the accompanying manuscript."
+message: "Please cite this software and the accompanying manuscript."
 type: software
-version: "1.0.0"
-doi: "10.5281/zenodo.22728923"
-date-released: "2026-09-12"
+title: "Federated comparative effectiveness analysis with privacy protection and local source verification for multicenter real-world studies"
+version: "2.0.0"
 repository-code: "https://github.com/lalalalall-git/medfed-survival"
-url: "https://github.com/lalalalall-git/medfed-survival"
-title: "Federated survival analysis with local source verification"
 authors:
   - family-names: Li
     given-names: Chenxin

@@ -179,11 +179,11 @@ def _find_rmst_difference(rows: Sequence[Mapping[str, Any]], tau: float) -> floa
 def _main_method_from_validation(
     validation: Mapping[str, Any],
 ) -> dict[str, Any]:
-    result = validation["plain_reference_result"]
+    result = validation["end_to_end_lom_result"]
     return {
         "method": (
             "global federated PS + center-local stabilized/truncated IPTW + "
-            "pooled-risk-set plain federated Cox"
+            "pooled-risk-set LOM-protected federated Cox"
         ),
         "status": "PASS",
         "logHR": float(result["beta"][0]),
@@ -204,7 +204,7 @@ def _main_method_from_validation(
             "individual_weight_max_difference": float(
                 validation["max_abs_final_weight_difference"]
             ),
-            "CKKS_all_checks_pass": bool(validation["all_checks_pass"]),
+            "LOM_all_checks_pass": bool(validation["all_checks_pass"]),
         },
     }
 
@@ -305,11 +305,11 @@ def _report(payload: Mapping[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def run(config_path: str | Path) -> dict[str, Any]:
+def run(config_path: str | Path, *, validation_path: Path | None = None) -> dict[str, Any]:
     started = time.perf_counter()
     config, root = load_experiment_config(config_path)
-    validation_path = (
-        root / "results" / "ckks" / "end_to_end_ckks_iptw_validation.json"
+    validation_path = validation_path or (
+        root / "results" / "lom" / "end_to_end_lom_iptw_validation.json"
     )
     validation = json.loads(validation_path.read_text(encoding="utf-8"))
     main_method = _main_method_from_validation(validation)
@@ -411,6 +411,7 @@ def run(config_path: str | Path) -> dict[str, Any]:
         "main_method": main_method,
         "comparator_centerwise_meta": meta,
         "comparator_local_PS_federated_Cox": local_method,
+        "local_PS_balance_by_variable": balance.to_dict(orient="records"),
         "comparisons": comparisons,
         "evidence_gate": {
             "pass": bool(meaningful),

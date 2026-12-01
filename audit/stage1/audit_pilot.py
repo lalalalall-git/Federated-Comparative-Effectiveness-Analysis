@@ -4,7 +4,7 @@
 The script never writes patient identifiers, row indices, or perturbed
 patient-level extracts.  It reuses the frozen plain-federated PS/IPTW/Cox,
 robust-variance, balance, and weighted-RMST implementation from the
-FEDERATED-COX-CKKS project.
+MedFed Survival project.
 """
 
 from __future__ import annotations
@@ -229,13 +229,13 @@ def _initialize_runtime(
     from server.federated_server import fit_federated_cox  # type: ignore
 
     experiment, _ = load_experiment_config(root / "config" / "experiment.yaml")
-    ckks = _read_yaml(root / "config" / "ckks.yaml")
+    lom_config = _read_yaml(root / "config" / "lom.yaml")
     _RUNTIME.clear()
     _RUNTIME.update(
         {
             "root": root,
             "experiment": experiment,
-            "propensity": ckks["federated_propensity"],
+            "propensity": lom_config["federated_propensity"],
             "refit": _refit_federated_weights,
             "treatment_metrics": _treatment_metrics,
             "aggregate_balance": aggregate_balance_statistics,
@@ -2655,7 +2655,7 @@ def _write_report(
 
 ## Scope and guardrails
 
-This pilot reuses the frozen plain-federated statistical engine. It does not rerun CKKS, does not export patient-level data, does not automatically exclude any center, and treats Pass/Warning/Hold rules as provisional audit prompts rather than clinical adjudication.
+This pilot reuses the frozen plain-federated statistical engine. It uses plaintext federation for audit fits, does not export patient-level data, does not automatically exclude any center, and treats Pass/Warning/Hold rules as provisional audit prompts rather than clinical adjudication.
 
 Input: `{input_path}`  
 Input SHA-256: `{input_hash}`  
@@ -2920,7 +2920,7 @@ def _version_rows(project_root: Path) -> list[dict[str, Any]]:
         {"qc_item": "lifelines", "value": lifelines.__version__, "status": "INFO"},
         {"qc_item": "pyarrow", "value": pyarrow.__version__, "status": "INFO"},
         {
-            "qc_item": "FEDERATED-COX-CKKS commit",
+            "qc_item": "MedFed Survival commit",
             "value": commit,
             "status": "INFO",
         },

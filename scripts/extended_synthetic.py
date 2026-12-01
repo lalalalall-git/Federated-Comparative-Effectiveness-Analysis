@@ -1,12 +1,14 @@
 """Small synthetic selection, heterogeneity, targeted stress and bootstrap study."""
-from pathlib import Path
-import copy
 import json
+from pathlib import Path
 import sys
+
 import numpy as np
 import pandas as pd
+
 from demo import generate_frames
 from synthetic_audit import run_audit, v3
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'audit/targeted'))
 import targeted_stress as targeted
@@ -16,13 +18,16 @@ def checked_rows(specs, worker):
     results = []
     for i, spec in enumerate(specs, 1):
         result = worker(spec)
-        if not result['success']: raise AssertionError(result)
+        if not result['success']:
+            raise AssertionError(result)
         results.extend(result['rows'])
-        if i % 5 == 0: print(f'[methods] {spec.dataset_type}: {i}/{len(specs)}', flush=True)
+        if i % 5 == 0:
+            print(f'[methods] {spec.dataset_type}: {i}/{len(specs)}', flush=True)
     rows = pd.DataFrame(results)
     if rows.component_calculation_failure.fillna('').ne('').any():
         raise AssertionError('Priority calculation fallback')
-    if not rows.analysis_estimable.all(): raise AssertionError('Nonestimable functional scenario')
+    if not rows.analysis_estimable.all():
+        raise AssertionError('Nonestimable functional scenario')
     return rows
 
 
@@ -46,7 +51,8 @@ def run_extended(out):
         namespace='synthetic-methods-hetero-val-v1', replicates=2)
     groups = [development_specs, validation_specs, hetero_dev, hetero_val]
     seeds = [s.seed for group in groups for s in group]
-    if len(seeds) != len(set(seeds)): raise AssertionError('Overlapping experiment seeds')
+    if len(seeds) != len(set(seeds)):
+        raise AssertionError('Overlapping experiment seeds')
     print('[methods] candidate policies and error-free development controls', flush=True)
     dev = checked_rows(development_specs, v3._controlled_worker)
     hd = checked_rows(hetero_dev, v3._heterogeneity_worker)
@@ -54,9 +60,12 @@ def run_extended(out):
     if informative:
         selection, selected, reason = v3._development_policy_summary(dev, hd, config)
         empirical_selection = selected
-        forced = hd.copy(); forced['unnecessary_hold'] = True; forced['false_data_error_classification'] = True
+        forced = hd.copy()
+        forced['unnecessary_hold'] = True
+        forced['false_data_error_classification'] = True
         _, _, fallback_reason = v3._development_policy_summary(dev, forced, config)
-        if 'No candidate satisfied' not in fallback_reason: raise AssertionError('Fallback not reported')
+        if 'No candidate satisfied' not in fallback_reason:
+            raise AssertionError('Fallback not reported')
         fallback_check = True
     else:
         # No optimization is possible. Retain the declared H20 reference solely
@@ -87,7 +96,8 @@ def run_extended(out):
     print('[methods] 200 paired, stratified scenario-cluster bootstrap repetitions', flush=True)
     bootstrap = targeted._cluster_bootstrap(val, repetitions=200, seed=86000001)
     bootstrap.to_csv(out / 'cluster_bootstrap.csv', index=False)
-    if len(bootstrap) != 24: raise AssertionError('Incomplete bootstrap output')
+    if len(bootstrap) != 24:
+        raise AssertionError('Incomplete bootstrap output')
     if not (bootstrap.estimable_bootstrap_repetitions + bootstrap.failed_bootstrap_repetitions).eq(200).all():
         raise AssertionError('Lost bootstrap attempts')
     # Full eligible ranking in one prespecified center; three domains and k=1,2,3.
@@ -114,12 +124,15 @@ def run_extended(out):
                 positions = tuple(map(int,np.random.default_rng(seed).choice(eligible,k,replace=False)))
                 analyses.append(targeted.AnalysisSpec(f'{sid}-r{rep}','random_reference','random','C1',domain,positions,seed))
     raw = pd.DataFrame([targeted._analysis_worker(s) for s in analyses])
-    if not raw.analysis_estimable.all(): raise AssertionError('Nonestimable targeted/random scenario')
+    if not raw.analysis_estimable.all():
+        raise AssertionError('Nonestimable targeted/random scenario')
     raw.to_csv(out / 'targeted_random_runs.csv',index=False)
     comparison = targeted._summarize_targeted_random(raw,frames,impact)
     verification, restoration = targeted._evaluate_verification(comparison,rankings,tolerance=1e-5)
-    if verification.component_calculation_failure.fillna('').ne('').any(): raise AssertionError('Targeted priority fallback')
-    if not verification.analysis_estimable.all(): raise AssertionError('Targeted reanalysis failed')
+    if verification.component_calculation_failure.fillna('').ne('').any():
+        raise AssertionError('Targeted priority fallback')
+    if not verification.analysis_estimable.all():
+        raise AssertionError('Targeted reanalysis failed')
     comparison.to_csv(out / 'targeted_comparison.csv',index=False)
     verification.to_csv(out / 'targeted_verification.csv',index=False)
     restoration.to_csv(out / 'targeted_restoration.csv',index=False)
@@ -136,21 +149,26 @@ def run_extended(out):
         'status':'COMPLETED' if empirical_selection is not None else 'INCOMPLETE_POLICY_SELECTION',
         'complete_manuscript_coverage':False}
     (out / 'summary.json').write_text(json.dumps(summary,indent=2))
-    lines=['# Extended synthetic methods', '', 'Execution checks passed. Full manuscript coverage is not established; see the selection status below.', '',
-        f'Applied policy: {selected}. {reason}', '',
-        '45 development and 45 held-out error scenarios; 6 development and 6 held-out error-free controls. Error scenarios use C1, 5%, 10% and 20% injection rates and the first prespecified mechanism per domain; this is not the full factorial clinical experiment.', '',
-        'Outputs: policy_selection.csv; policy_performance.csv; error_domain_performance.csv; trigger_sentinel.csv; heterogeneity_summary.csv; cluster_bootstrap.csv.', '',
-        'Bootstrap uses 200 repetitions, paired scenario clusters and three independent replicates per error-domain/rate stratum. Nonestimable repetitions are counted, not replaced. Precision is not comparable to the manuscript study.', '',
-        'Targeted stress ranks all eligible records in synthetic C1 for T1–T3, evaluates k=1,2,3 and 10 matched random draws per case: targeted_comparison.csv, targeted_verification.csv, targeted_restoration.csv.', '',
-        'Unfavorable performance and heterogeneity classifications remain in outputs. If no impactful development scenarios exist, selection is reported as not estimable and H20 is retained only as a fixed reference. Tests separately exercise selection/fallback rules with artificial inputs. No clinical inputs, clinical rankings or clinical calibration distributions are used.', '',
-        'Independent pooled/comparator and six-process synthetic coverage and original publication artwork are not supplied by this command. Use verify for the encrypted analysis checks.', '']
-    (out / 'REPORT.md').write_text('\n'.join(lines))
+    (out / 'REPORT.md').write_text(
+        '# Synthetic audit and source verification\n\n'
+        f'The held-out analysis used {selected}. {reason}\n\n'
+        'The example uses 45 error scenarios and six error-free controls in each split. '
+        'See `policy_selection.csv` for the development results and `policy_performance.csv` '
+        'for the held-out results. The paired bootstrap intervals are in `cluster_bootstrap.csv`.\n\n'
+        'The targeted stress results are in `targeted_comparison.csv`, '
+        '`targeted_verification.csv` and `targeted_restoration.csv`.\n\n'
+        'Use `run.py cost --synthetic` for the five-process TCP LOM example.\n'
+    )
     print(json.dumps(summary,indent=2),flush=True)
 
 
-def main():
-    out=ROOT/'results/synthetic_methods';out.mkdir(parents=True,exist_ok=True)
-    for name in ['summary.json','REPORT.md']:(out/name).unlink(missing_ok=True)
-    run_audit(generate_frames(),output_dir=out,extended=True)
+def main(output=None):
+    out = Path(output) if output else ROOT / 'results/synthetic_methods'
+    out.mkdir(parents=True, exist_ok=True)
+    for name in ('summary.json', 'REPORT.md'):
+        (out / name).unlink(missing_ok=True)
+    run_audit(generate_frames(), output_dir=out, extended=True)
 
-if __name__=='__main__': main()
+
+if __name__ == '__main__':
+    main()

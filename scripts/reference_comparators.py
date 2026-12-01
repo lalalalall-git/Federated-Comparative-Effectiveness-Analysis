@@ -4,7 +4,7 @@ import json
 import numpy as np
 import pandas as pd
 from scipy.special import expit
-from demo import generate_frames, _centralized_symmetric, load_experiment_config, load_ckks_parameters, ROOT
+from demo import generate_frames, _centralized_symmetric, load_experiment_config, load_lom_parameters, ROOT
 from centralized import independent_direct_reference as independent
 from client.cox_statistics import PlainFederatedCoxClient
 from client.iptw import estimate_local_iptw
@@ -18,11 +18,11 @@ def direct_cox(data, weights, experiment):
         data.bi_efs_event.to_numpy(int),np.asarray(weights,float),max_iterations=100,tolerance=1e-9)
 
 
-def run():
-    out=ROOT/'results/reference_comparators';out.mkdir(parents=True,exist_ok=True)
+def run(output=None):
+    out=Path(output) if output else ROOT/'results/reference_comparators';out.mkdir(parents=True,exist_ok=True)
     (out/'summary.json').unlink(missing_ok=True)
     experiment,_=load_experiment_config(ROOT/'config/experiment.yaml')
-    _,cfg=load_ckks_parameters(ROOT/'config/ckks.yaml');ps=cfg['federated_propensity']
+    _,cfg=load_lom_parameters(ROOT/'config/lom.yaml');ps=cfg['federated_propensity']
     frames=generate_frames();data=pd.concat(frames.values(),ignore_index=True)
     central,pooled=_centralized_symmetric(frames,experiment,ps)
     design=independent._build_ps_design(data);trt=data.trt_adc.to_numpy(int)

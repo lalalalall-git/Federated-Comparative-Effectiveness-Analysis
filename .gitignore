@@ -5,6 +5,7 @@ __pycache__/
 reference/*.csv
 reference/*.xlsx
 reference/*.json
+private_repro/
 results/
 *.pkl
 *.bin
@@ -12,3 +13,10 @@ results/
 *.key
 .env*
 !*.example
+outputs/
+*.parquet
+private/
+*.xlsx
+*.docx
+*.csv
+logs/

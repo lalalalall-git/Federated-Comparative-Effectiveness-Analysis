@@ -55,7 +55,7 @@ def _percentile(values: list[float]) -> list[float]:
 
 def run(
     experiment_path: str | Path = "config/experiment.yaml",
-    ckks_path: str | Path = "config/ckks.yaml",
+    lom_config_path: str | Path = "config/lom.yaml",
     *,
     replicates: int = 500,
     base_seed: int = 20260720,
@@ -64,7 +64,7 @@ def run(
         raise ValueError("replicates must be positive")
     started = time.perf_counter()
     experiment, root = load_experiment_config(experiment_path)
-    with Path(ckks_path).resolve().open("r", encoding="utf-8") as handle:
+    with Path(lom_config_path).resolve().open("r", encoding="utf-8") as handle:
         propensity_config = yaml.safe_load(handle)["federated_propensity"]
     clean_frames = _load_center_frames(experiment, root)
 
@@ -209,7 +209,7 @@ def run(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--experiment", default="config/experiment.yaml")
-    parser.add_argument("--ckks", default="config/ckks.yaml")
+    parser.add_argument("--lom-config", default="config/lom.yaml")
     parser.add_argument("--replicates", type=int, default=500)
     parser.add_argument("--base-seed", type=int, default=20260720)
     parser.add_argument(
@@ -218,7 +218,7 @@ def main() -> None:
     args = parser.parse_args()
     payload = run(
         args.experiment,
-        args.ckks,
+        args.lom_config,
         replicates=args.replicates,
         base_seed=args.base_seed,
     )

@@ -279,7 +279,7 @@ def _calibration_summary(passing: pd.DataFrame) -> list[dict[str, Any]]:
 
 def run(
     experiment_path: str | Path = "config/experiment.yaml",
-    ckks_path: str | Path = "config/ckks.yaml",
+    lom_config_path: str | Path = "config/lom.yaml",
     *,
     bootstrap_replicates: int = 500,
     base_seed: int = 20260720,
@@ -289,7 +289,7 @@ def run(
         raise ValueError("Bootstrap replicates must be at least the fold count.")
     started = time.perf_counter()
     experiment, root = load_experiment_config(experiment_path)
-    with Path(ckks_path).resolve().open("r", encoding="utf-8") as handle:
+    with Path(lom_config_path).resolve().open("r", encoding="utf-8") as handle:
         propensity_config = yaml.safe_load(handle)["federated_propensity"]
     clean_frames = _load_center_frames(experiment, root)
     records: list[dict[str, Any]] = []
@@ -396,7 +396,7 @@ def run(
             "Bootstrap distributions may be irregular for the 18-patient center.",
             "Non-estimable resamples are rejected and replaced; the reported envelope is conditional on an estimable prespecified PS model.",
             "A version change outside the envelope triggers audit but does not prove error.",
-            "Plain aggregate-only fitting is used for high-throughput calibration; representative CKKS scenarios are validated separately.",
+            "Plain aggregate-only fitting is used for high-throughput calibration; representative LOM scenarios are validated separately.",
         ],
     }
 
@@ -404,7 +404,7 @@ def run(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--experiment", default="config/experiment.yaml")
-    parser.add_argument("--ckks", default="config/ckks.yaml")
+    parser.add_argument("--lom-config", default="config/lom.yaml")
     parser.add_argument("--replicates", type=int, default=500)
     parser.add_argument("--base-seed", type=int, default=20260720)
     parser.add_argument("--folds", type=int, default=5)
@@ -415,7 +415,7 @@ def main() -> None:
     args = parser.parse_args()
     payload = run(
         args.experiment,
-        args.ckks,
+        args.lom_config,
         bootstrap_replicates=args.replicates,
         base_seed=args.base_seed,
         folds=args.folds,

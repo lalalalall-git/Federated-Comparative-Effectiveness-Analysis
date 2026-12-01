@@ -349,7 +349,6 @@ def _build_report(payload: Mapping[str, Any]) -> str:
         "- Base seed: 2026",
         "- Deterministic seed: 2026 + scenario_number×1,000,000 + replication_id",
         "- Main methods: M1–M4; all M2/M3 failures retained",
-        "- CKKS: not run in this phase",
         "- Real MIBC data and prior 3×5 pilot: unchanged",
         "",
         "## 2. Scenario diagnostics and method execution",
@@ -478,7 +477,7 @@ def _build_report(payload: Mapping[str, Any]) -> str:
             f"- Compact prescreen JSONL: {payload['prescreen_jsonl_megabytes']:.3f} MB.",
             f"- Lower-bound compact projection for 1,600 replications: {payload['estimated_1600_jsonl_megabytes']:.1f} MB.",
             "",
-            "The storage estimate excludes Parquet, Excel summaries, CKKS subsets, "
+            "The storage estimate excludes Parquet, Excel summaries, "
             "figures, logs, and checkpoints.",
             "",
             "## 7. Phase decision",

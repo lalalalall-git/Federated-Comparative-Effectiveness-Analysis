@@ -1,0 +1,13 @@
+{
+  "version": "v6.4.0",
+  "commit": "cfdcbf48be6d3095e8573aff251912479fbb7765",
+  "repository": "https://github.com/fedbiomed/fedbiomed",
+  "sha256": {
+    "LICENSE.md": "e04598df65058352f594a6dab10a8b5ecc2cc87732007912587977bc10fac144",
+    "fedbiomed/__init__.py": "3e9e2bd1fbf4c8453df029119da83cfc524189c538f1215c3fdffe34bf95f6b8",
+    "fedbiomed/common/constants.py": "05e00ca78ed77fdb8914b79cd27da25d19c780bd7ebdf765c30ddab88b5fc839",
+    "fedbiomed/common/exceptions.py": "65d1aec8bf54a860708b3daf0063ecf6a499aee251a5c1f49ae39c720579f01e",
+    "fedbiomed/common/secagg/_lom.py": "0b526ef8731f837846d1652941f3d58cff031d25348333c185ef16316d94bc7c",
+    "fedbiomed/common/secagg/_dh.py": "3e0c0c3175c8d81889b288bee2435ad645e8f6798236aa7ff6384d5ea2c7e7a4"
+  }
+}

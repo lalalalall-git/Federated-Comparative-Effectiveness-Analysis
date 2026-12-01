@@ -9,13 +9,13 @@ import numpy as np
 import pandas as pd
 from scipy.special import expit
 
-from client.ckks_client import CKKSFederatedCoxClient
+from client.protected_client import ProtectedCoxClient
 from client.cox_statistics import PlainFederatedCoxClient
 from client.data_loader import load_center_data
-from crypto.ckks import (
-    CKKSParameters,
-    EncryptedVectorMessage,
-    encrypt_vector,
+from crypto.lom import (
+    LOMParameters,
+    Message,
+    protect_vector,
     load_public_context,
 )
 
@@ -104,7 +104,7 @@ def build_reference_ps_design(data: pd.DataFrame) -> np.ndarray:
     return matrix
 
 
-class CKKSFederatedIPTWClient:
+class ProtectedIPTWClient:
     """Keep propensity rows local and emit encrypted additive messages."""
 
     def __init__(
@@ -115,8 +115,8 @@ class CKKSFederatedIPTWClient:
         columns: Mapping[str, str],
         covariates: Sequence[str],
         balance_config: Mapping[str, Any],
-        public_context_bytes: bytes | None,
-        parameters: CKKSParameters | None,
+        public_context_bytes: object | None,
+        parameters: LOMParameters | None,
         design_matrix: np.ndarray | None = None,
         parameter_names: Sequence[str] | None = None,
     ) -> None:
@@ -127,7 +127,7 @@ class CKKSFederatedIPTWClient:
         self.balance_config = dict(balance_config)
         if (public_context_bytes is None) != (parameters is None):
             raise ValueError(
-                "CKKS public context and parameters must be supplied together."
+                "LOM public context and parameters must be supplied together."
             )
         self.parameters = parameters
         self._public_context = (
@@ -208,16 +208,15 @@ class CKKSFederatedIPTWClient:
 
     def compute_encrypted_fit_statistics(
         self, theta: Sequence[float], *, label: str
-    ) -> EncryptedVectorMessage:
+    ) -> Message:
         if self._public_context is None or self.parameters is None:
-            raise RuntimeError("This propensity client has no CKKS public context.")
+            raise RuntimeError("This propensity client has no LOM public context.")
         vector = self.compute_fit_statistics(theta)
-        return encrypt_vector(
+        return protect_vector(
             public_context=self._public_context,
             sender_id=self.center_id,
             label=label,
             values=vector,
-            chunk_size=self.parameters.chunk_size,
         )
 
     def initialize_raw_weights(
@@ -276,20 +275,19 @@ class CKKSFederatedIPTWClient:
         search_min: float,
         search_max: float,
         label: str,
-    ) -> EncryptedVectorMessage:
+    ) -> Message:
         if self._public_context is None or self.parameters is None:
-            raise RuntimeError("This propensity client has no CKKS public context.")
+            raise RuntimeError("This propensity client has no LOM public context.")
         counts = self.compute_cdf_counts(
             candidates,
             search_min=search_min,
             search_max=search_max,
         )
-        return encrypt_vector(
+        return protect_vector(
             public_context=self._public_context,
             sender_id=self.center_id,
             label=label,
             values=counts,
-            chunk_size=self.parameters.chunk_size,
         )
 
     def finalize_plain_cox_client(
@@ -322,22 +320,22 @@ class CKKSFederatedIPTWClient:
             balance_config=self.balance_config,
         )
 
-    def finalize_ckks_cox_client(
+    def finalize_protected_cox_client(
         self,
         *,
         lower_threshold: float,
         upper_threshold: float,
-        public_context_bytes: bytes,
+        public_context_bytes: object,
         cox_covariates: Sequence[str] | None = None,
-    ) -> CKKSFederatedCoxClient:
+    ) -> ProtectedCoxClient:
         if self.parameters is None:
-            raise RuntimeError("This propensity client has no CKKS parameters.")
+            raise RuntimeError("This propensity client has no LOM parameters.")
         plain = self.finalize_plain_cox_client(
             lower_threshold=lower_threshold,
             upper_threshold=upper_threshold,
             cox_covariates=cox_covariates,
         )
-        return CKKSFederatedCoxClient(
+        return ProtectedCoxClient(
             plain,
             public_context_bytes=public_context_bytes,
             parameters=self.parameters,
@@ -423,7 +421,7 @@ class CKKSFederatedIPTWClient:
         }
 
 
-class PlainFederatedIPTWClient(CKKSFederatedIPTWClient):
+class PlainFederatedIPTWClient(ProtectedIPTWClient):
     """Aggregate-only propensity client for repeated plaintext stress tests."""
 
     def __init__(
@@ -450,7 +448,7 @@ class PlainFederatedIPTWClient(CKKSFederatedIPTWClient):
         )
 
 
-def create_ckks_iptw_client_from_csv(
+def create_protected_iptw_client_from_csv(
     center_id: str,
     path: str | Path,
     *,
@@ -458,9 +456,9 @@ def create_ckks_iptw_client_from_csv(
     treatment_coding: Mapping[str, int],
     covariates: Sequence[str],
     balance_config: Mapping[str, Any],
-    public_context_bytes: bytes,
-    parameters: CKKSParameters,
-) -> CKKSFederatedIPTWClient:
+    public_context_bytes: object,
+    parameters: LOMParameters,
+) -> ProtectedIPTWClient:
     required = [
         columns["patient_id"],
         columns["center_id"],
@@ -485,7 +483,7 @@ def create_ckks_iptw_client_from_csv(
         column_map=columns,
         treatment_coding=treatment_coding,
     )
-    return CKKSFederatedIPTWClient(
+    return ProtectedIPTWClient(
         center_id,
         data,
         columns=columns,

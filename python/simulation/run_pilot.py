@@ -1,4 +1,4 @@
-"""Run the prespecified P1-P3 five-replication, no-CKKS pilot."""
+"""Run the prespecified P1-P3 five-replication engineering pilot."""
 
 from __future__ import annotations
 
@@ -133,7 +133,6 @@ def _build_report(payload: Mapping[str, Any]) -> str:
         "",
         "- Scenarios: P1, P2, P3",
         "- Replications: 5 per scenario",
-        "- CKKS: not run",
         "- Methods: symmetric centralized M1, M2, M3 and symmetric federated M4; lifelines is an external check",
         "- Clinical MIBC inputs/results: untouched",
         "",
@@ -287,7 +286,7 @@ def _build_report(payload: Mapping[str, Any]) -> str:
             f"- Rough 1,200-replication JSON projection: "
             f"{_format_float(payload['estimated_1200_replication_json_megabytes'], 1)} MB.",
             "",
-            "The projection excludes CKKS, figures, retry overhead and parallelization. "
+            "The projection excludes figures, retry overhead and parallelization. "
             "A core run must be scheduled only after its replication counts and output "
             "retention policy are frozen.",
             "",
@@ -448,7 +447,7 @@ def run_pilot(config_path: Path, output_dir: Path) -> dict[str, Any]:
             "proceeding to a separately approved core Monte Carlo design; it does "
             "not yet support coverage or generalizability claims."
             if not gate_failures
-            else "The pilot did not pass. Core simulation, CKKS simulation and "
+            else "The pilot did not pass. Core simulation and "
             "manuscript claims must remain paused until the listed failures are fixed."
         ),
     }

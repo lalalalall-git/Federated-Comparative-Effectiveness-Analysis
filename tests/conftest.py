@@ -16,7 +16,7 @@ def pytest_collection_modifyitems(config, items):
     root = Path(__file__).resolve().parents[1]
     if (root / 'reference/center_C1.csv').is_file():
         return
-    files = {'test_stage2_plain_federated.py', 'test_stage3_ckks.py'}
+    files = {'test_stage2_plain_federated.py'}
     names = {
         'test_false_negative_event_is_local_reproducible_and_aggregate_audited',
         'test_treatment_swap_updates_both_treatment_columns',
@@ -27,7 +27,9 @@ def pytest_collection_modifyitems(config, items):
         'test_centralized_symmetric_is_primary_and_lifelines_is_secondary',
         'test_symmetric_reference_is_row_and_center_order_invariant',
         'test_fixed_seed_bootstrap_does_not_replace_attempts',
-        'test_independent_direct_reference_has_no_federated_engine_dependency',
+         'test_cox_layout_round_trip_preserves_shapes_and_integer_fields',
+        'test_weighted_survival_statistics_aggregate_without_patient_rows',
+        'test_plain_federated_ps_with_fixed_reference_thresholds_matches_weights',
         'test_independent_direct_reference_matches_shared_symmetric',
         'test_benchmark_quantiles_unchanged_after_bracket_check',
         'test_frozen_source_time_resolution_and_tick_identity',

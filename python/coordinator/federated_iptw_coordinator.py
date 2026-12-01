@@ -8,9 +8,8 @@ from typing import Any, Sequence
 
 import numpy as np
 
-from client.federated_iptw import CKKSFederatedIPTWClient
-from crypto.ckks import CKKSKeyAuthority, EncryptedVectorMessage
-from server.ckks_server import CKKSCoxAggregationServer
+from client.federated_iptw import ProtectedIPTWClient
+from crypto.lom import Backend, Message
 
 
 @dataclass
@@ -25,7 +24,7 @@ class PropensityTelemetry:
     secure_rank_rounds: int = 0
 
     def record_client_messages(
-        self, messages: Sequence[EncryptedVectorMessage]
+        self, messages: Sequence[Message]
     ) -> None:
         self.encryption_seconds += sum(
             message.encryption_seconds for message in messages
@@ -33,7 +32,7 @@ class PropensityTelemetry:
         self.uplink_bytes += sum(message.serialized_bytes for message in messages)
 
     def record_aggregate(
-        self, message: EncryptedVectorMessage, seconds: float
+        self, message: Message, seconds: float
     ) -> None:
         self.aggregation_seconds += seconds
         self.downlink_bytes += message.serialized_bytes
@@ -41,10 +40,10 @@ class PropensityTelemetry:
 
 
 def _secure_sum(
-    messages: Sequence[EncryptedVectorMessage],
+    messages: Sequence[Message],
     *,
-    server: CKKSCoxAggregationServer,
-    authority: CKKSKeyAuthority,
+    server: Backend,
+    authority: Backend,
     telemetry: PropensityTelemetry,
 ) -> np.ndarray:
     telemetry.record_client_messages(messages)
@@ -57,10 +56,10 @@ def _secure_sum(
 
 
 def fit_encrypted_federated_propensity(
-    clients: Sequence[CKKSFederatedIPTWClient],
+    clients: Sequence[ProtectedIPTWClient],
     *,
-    server: CKKSCoxAggregationServer,
-    authority: CKKSKeyAuthority,
+    server: Backend,
+    authority: Backend,
     max_iterations: int,
     tolerance: float,
 ) -> tuple[dict[str, Any], PropensityTelemetry]:
@@ -141,15 +140,15 @@ def fit_encrypted_federated_propensity(
 
 
 def _secure_order_statistics(
-    clients: Sequence[CKKSFederatedIPTWClient],
+    clients: Sequence[ProtectedIPTWClient],
     *,
     order_indices: Sequence[int],
     sample_size: int,
     search_min: float,
     search_max: float,
     search_iterations: int,
-    server: CKKSCoxAggregationServer,
-    authority: CKKSKeyAuthority,
+    server: Backend,
+    authority: Backend,
     telemetry: PropensityTelemetry,
 ) -> np.ndarray:
     orders = np.asarray(order_indices, dtype=int)
@@ -214,15 +213,15 @@ def _secure_order_statistics(
 
 
 def secure_linear_quantiles(
-    clients: Sequence[CKKSFederatedIPTWClient],
+    clients: Sequence[ProtectedIPTWClient],
     *,
     quantiles: Sequence[float],
     sample_size: int,
     search_min: float,
     search_max: float,
     search_iterations: int,
-    server: CKKSCoxAggregationServer,
-    authority: CKKSKeyAuthority,
+    server: Backend,
+    authority: Backend,
     telemetry: PropensityTelemetry,
 ) -> dict[float, float]:
     quantile_array = np.asarray(quantiles, dtype=float)

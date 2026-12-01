@@ -1,8 +1,7 @@
-"""Length-prefixed JSON RPC, HMAC authentication and CKKS serialization."""
+"""Length-prefixed JSON RPC and HMAC authentication."""
 
 from __future__ import annotations
 
-import base64
 import hashlib
 import hmac
 import json
@@ -11,10 +10,8 @@ import socket
 import struct
 import time
 from collections import OrderedDict
-from dataclasses import asdict
 from typing import Any, Mapping
 
-from crypto.ckks import EncryptedVectorMessage
 
 
 MAX_FRAME_BYTES = 64 * 1024 * 1024
@@ -94,44 +91,6 @@ class ReplayWindow:
         self._nonces.move_to_end(nonce)
         while len(self._nonces) > self.max_entries:
             self._nonces.popitem(last=False)
-
-
-def encrypted_message_to_dict(message: EncryptedVectorMessage) -> dict[str, Any]:
-    return {
-        "sender_id": message.sender_id,
-        "label": message.label,
-        "vector_length": int(message.vector_length),
-        "chunk_lengths": [int(value) for value in message.chunk_lengths],
-        "ciphertext_chunks_b64": [
-            base64.b64encode(chunk).decode("ascii")
-            for chunk in message.ciphertext_chunks
-        ],
-        "encryption_seconds": float(message.encryption_seconds),
-        "ciphertext_bytes": int(message.serialized_bytes),
-    }
-
-
-def encrypted_message_from_dict(payload: Mapping[str, Any]) -> EncryptedVectorMessage:
-    chunks = tuple(
-        base64.b64decode(value, validate=True)
-        for value in payload["ciphertext_chunks_b64"]
-    )
-    message = EncryptedVectorMessage(
-        sender_id=str(payload["sender_id"]),
-        label=str(payload["label"]),
-        vector_length=int(payload["vector_length"]),
-        chunk_lengths=tuple(int(value) for value in payload["chunk_lengths"]),
-        ciphertext_chunks=chunks,
-        encryption_seconds=float(payload.get("encryption_seconds", 0.0)),
-    )
-    if len(message.chunk_lengths) != len(message.ciphertext_chunks):
-        raise ValueError("Ciphertext chunk count does not match chunk-length metadata.")
-    if sum(message.chunk_lengths) != message.vector_length:
-        raise ValueError("Chunk lengths do not sum to vector length.")
-    declared_bytes = payload.get("ciphertext_bytes")
-    if declared_bytes is not None and int(declared_bytes) != message.serialized_bytes:
-        raise ValueError("Declared ciphertext byte count is incorrect.")
-    return message
 
 
 def encode_frame(message: Mapping[str, Any]) -> bytes:

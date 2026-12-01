@@ -87,7 +87,7 @@ def run(root: str | Path = ".") -> dict[str, Any]:
         (root_path / "config" / "experiment.yaml").read_text(encoding="utf-8")
     )
     propensity_config = yaml.safe_load(
-        (root_path / "config" / "ckks.yaml").read_text(encoding="utf-8")
+        (root_path / "config" / "lom.yaml").read_text(encoding="utf-8")
     )["federated_propensity"]
     search_min = float(propensity_config["secure_rank_search_min"])
     search_max = float(propensity_config["secure_rank_search_max"])

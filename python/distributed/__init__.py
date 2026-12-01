@@ -1,1 +1,1 @@
-"""Minimal authenticated multiprocess CKKS-RPC prototype."""
+"""Minimal authenticated multiprocess LOM-RPC prototype."""

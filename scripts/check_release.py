@@ -1,53 +1,121 @@
-"""Fail closed if a public code release contains runtime/private file types.
-
-This complements (does not replace) author review of code and documentation.
-Use --write-manifest only after checking the reported file inventory.
-"""
+"""Inspect public source files and record their SHA-256 fingerprints."""
 from pathlib import Path
 import argparse
 import hashlib
 import json
 import re
-import sys
 
-ROOT=Path(__file__).resolve().parents[1]
-ALLOWED_ROOT={'README.md','requirements.txt','pyproject.toml','.gitignore','run.py','PUBLIC_MANIFEST.json','LICENSE','CITATION.cff'}
-ALLOWED_DIRS={'python','audit','config','scripts','tests','docs','reference','expected_outputs'}
-SUFFIXES={'.py','.md','.yaml','.toml','.txt','.json'}
-JSON_ALLOWED={'expected_outputs/clinical_summary.json','expected_outputs/synthetic_summary.json','config/frozen_audit_reference.json','tests/fixtures/in_process_rounds.json','tests/fixtures/six_process_rounds.json'}
+ROOT = Path(__file__).resolve().parents[1]
+ALLOWED_ROOT = {
+    ".gitignore", "CITATION.cff", "LICENSE",
+    "README.md", "pyproject.toml", "requirements-lock.txt", "run.py",
+}
+ALLOWED_DIRS = {"audit", "config", "expected_outputs", "python", "reference", "scripts", "tests"}
+ALLOWED_SUFFIXES = {".py", ".md", ".yaml", ".json"}
+DOC_FILES = {
+    "docs/MANUSCRIPT_COVERAGE.md", "docs/PRIVACY_RELEASE.md", "docs/RUNNING.md",
+}
+PUBLIC_MANIFEST = "PUBLIC_MANIFEST.json"
+JSON_ALLOWED = {
+    "config/frozen_audit_reference.json",
+    "expected_outputs/clinical_summary.json",
+    "expected_outputs/synthetic_summary.json",
+    "expected_outputs/lom_table3.json",
+}
+VENDORED_FILES = {
+    "vendor/fedbiomed/LICENSE.md",
+    "vendor/fedbiomed/PINNED_SOURCE.json",
+    "vendor/fedbiomed/fedbiomed/__init__.py",
+    "vendor/fedbiomed/fedbiomed/common/constants.py",
+    "vendor/fedbiomed/fedbiomed/common/exceptions.py",
+    "vendor/fedbiomed/fedbiomed/common/secagg/_dh.py",
+    "vendor/fedbiomed/fedbiomed/common/secagg/_lom.py",
+}
+REFERENCE_FILES = {"reference/README.md", "reference/reproduce_bi_efs_reference.py"}
 
 
-def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--write-manifest',action='store_true')
-    args=parser.parse_args()
-    failures=[];files=[]
-    for path in sorted(ROOT.rglob('*')):
-        if not path.is_file() and not path.is_symlink():continue
-        relative=path.relative_to(ROOT).as_posix()
-        if path.is_symlink():failures.append(relative+': symlink');continue
-        if '/' not in relative:
-            if relative not in ALLOWED_ROOT:failures.append(relative+': unexpected root file')
-        else:
-            if relative.split('/')[0] not in ALLOWED_DIRS or path.suffix not in SUFFIXES:
-                failures.append(relative+': excluded file type/directory')
-        if path.suffix=='.json' and relative not in JSON_ALLOWED and relative!='PUBLIC_MANIFEST.json':
-            failures.append(relative+': JSON not on reviewed allowlist')
-        if relative.startswith('reference/') and path.suffix not in {'.py','.md'}:
-            failures.append(relative+': clinical input or derived data')
-        raw=path.read_bytes()
-        try:text=raw.decode('utf-8')
-        except UnicodeDecodeError:failures.append(relative+': binary payload');continue
-        if re.search(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----',text):
-            failures.append(relative+': private key material')
-        if re.search(r'(?:[A-Z]:[/\\](?:Users|桌面)|/home/[A-Za-z0-9_-]+/)',text):
-            failures.append(relative+': author-local path')
-        if relative!='PUBLIC_MANIFEST.json':
-            files.append({'path':relative,'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()})
-    result={'pass':not failures,'file_count':len(files),'failures':failures,'files':files}
-    if args.write_manifest and not failures:
-        (ROOT/'PUBLIC_MANIFEST.json').write_text(json.dumps(result,indent=2))
-    print(json.dumps({k:v for k,v in result.items() if k!='files'},indent=2))
-    if failures:sys.exit(1)
+def reviewed_path(relative):
+    if "/" not in relative:
+        return relative in ALLOWED_ROOT
+    if relative.startswith("docs/"):
+        return relative in DOC_FILES
+    if relative.startswith("vendor/"):
+        return relative in VENDORED_FILES
+    if relative.startswith("reference/"):
+        return relative in REFERENCE_FILES
+    suffix = Path(relative).suffix
+    return (
+        relative.split("/", 1)[0] in ALLOWED_DIRS
+        and suffix in ALLOWED_SUFFIXES
+        and (suffix != ".json" or relative in JSON_ALLOWED)
+    )
 
-if __name__=='__main__':main()
+
+def build_manifest(root, *, verify_manifest=True):
+    failures = []
+    files = []
+    for path in sorted(root.rglob("*")):
+        relative = path.relative_to(root).as_posix()
+        if relative.split("/", 1)[0] == ".git" and not (relative == ".git" and path.is_symlink()):
+            continue
+        if relative == PUBLIC_MANIFEST and not path.is_symlink():
+            continue
+        if path.is_symlink():
+            failures.append(f"{relative}: symbolic link")
+            continue
+        if not path.is_file():
+            continue
+        if not reviewed_path(relative):
+            failures.append(f"{relative}: outside the public source allowlist")
+            continue
+        raw = path.read_bytes()
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            failures.append(f"{relative}: binary payload")
+            continue
+        if re.search(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", text):
+            failures.append(f"{relative}: private key marker")
+        if Path(relative).name != "check_release.py" and re.search(
+            r"(?:[A-Z]:[/\\](?:Users|桌面)|/home/[A-Za-z0-9_-]+/)", text
+        ):
+            failures.append(f"{relative}: machine-specific author path")
+        files.append({"path": relative, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()})
+    must_have = ALLOWED_ROOT | VENDORED_FILES | REFERENCE_FILES | JSON_ALLOWED | DOC_FILES
+    for relative in sorted(must_have - {file["path"] for file in files}):
+        failures.append(f"{relative}: required source absent")
+    result = {"pass": not failures, "file_count": len(files), "failures": failures, "files": files}
+    if verify_manifest:
+        manifest = root / PUBLIC_MANIFEST
+        try:
+            if json.loads(manifest.read_text(encoding="utf-8")) != result:
+                failures.append(f"{PUBLIC_MANIFEST}: contents or source fingerprint mismatch")
+        except (OSError, UnicodeError, ValueError):
+            failures.append(f"{PUBLIC_MANIFEST}: missing or invalid")
+    result["pass"] = not failures
+    return result
+
+
+def main(output_dir):
+    result = build_manifest(ROOT)
+    (output_dir / "release_manifest.json").write_text(json.dumps(result, indent=2) + "\n")
+    print(json.dumps({key: value for key, value in result.items() if key != "files"}, indent=2))
+    if not result["pass"]:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--output", type=Path)
+    action.add_argument("--write-manifest", action="store_true")
+    args = parser.parse_args()
+    if args.write_manifest:
+        result = build_manifest(ROOT, verify_manifest=False)
+        if not result["pass"]:
+            raise SystemExit("\n".join(result["failures"]))
+        (ROOT / PUBLIC_MANIFEST).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+        print(f"Wrote manifest for {result['file_count']} reviewed files.")
+    else:
+        args.output.mkdir(parents=True, exist_ok=True)
+        main(args.output)

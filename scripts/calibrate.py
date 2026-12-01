@@ -29,9 +29,12 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--workers',type=int,default=4)
     parser.add_argument('--output',default='results/audit/stage1')
+    parser.add_argument('--workbook', type=Path)
     args=parser.parse_args();start=time.perf_counter()
     output=ROOT/args.output;output.mkdir(parents=True,exist_ok=True)
     config=v1._read_yaml(ROOT/'audit/stage1/audit_config.yaml');config['workers']=args.workers
+    if args.workbook is not None:
+        config['input_candidates'] = [str(args.workbook.resolve(strict=True))]
     _,raw,frames,levels=v1._load_input(config)
     v1._initialize_runtime(str(ROOT),frames,levels,config)
     clean=v1._evaluate_chain(frames,include_loco=True)

@@ -1,0 +1,21 @@
+{
+  "scope": "Published 223-participant, four-center, five-process single-host TCP loopback LOM benchmark",
+  "warmup_runs": 1,
+  "recorded_runs": 10,
+  "online_rounds": 56,
+  "cdf_rounds": 43,
+  "online_application_frames": 920,
+  "masked_upload_bytes": 543072,
+  "setup_seconds": {"median": 0.031, "q1": 0.030, "q3": 0.042},
+  "online_wall_seconds": {"median": 0.772, "q1": 0.708, "q3": 0.895},
+  "online_frame_bytes": {"median": 1164037, "q1": 1164029, "q3": 1164053},
+  "median_cdf_online_wall_fraction": 0.529,
+  "stages": {
+    "PS": {"rounds": 5, "values_per_center": [243], "masked_bytes_per_center": [5800], "all_center_masked_bytes": 116000},
+    "CDF": {"rounds": 43, "values_per_center": [2, 4], "masked_bytes_per_center": [16, 32], "all_center_masked_bytes": 5440},
+    "Cox": {"rounds": 5, "values_per_center": [829], "masked_bytes_per_center": [18632], "all_center_masked_bytes": 372640},
+    "Robust": {"rounds": 1, "values_per_center": [1], "masked_bytes_per_center": [24], "all_center_masked_bytes": 96},
+    "Balance": {"rounds": 1, "values_per_center": [58], "masked_bytes_per_center": [1392], "all_center_masked_bytes": 5568},
+    "Survival": {"rounds": 1, "values_per_center": [454], "masked_bytes_per_center": [10832], "all_center_masked_bytes": 43328}
+  }
+}

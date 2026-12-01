@@ -13,11 +13,11 @@ from typing import Any, Sequence
 
 import numpy as np
 
-from client.federated_iptw import CKKSFederatedIPTWClient
+from client.federated_iptw import ProtectedIPTWClient
 
 
 def fit_plain_federated_propensity(
-    clients: Sequence[CKKSFederatedIPTWClient],
+    clients: Sequence[ProtectedIPTWClient],
     *,
     max_iterations: int,
     tolerance: float,
@@ -88,7 +88,7 @@ def fit_plain_federated_propensity(
 
 
 def _aggregate_order_statistics(
-    clients: Sequence[CKKSFederatedIPTWClient],
+    clients: Sequence[ProtectedIPTWClient],
     *,
     order_indices: Sequence[int],
     sample_size: int,
@@ -142,7 +142,7 @@ def _aggregate_order_statistics(
 
 
 def aggregate_linear_quantiles(
-    clients: Sequence[CKKSFederatedIPTWClient],
+    clients: Sequence[ProtectedIPTWClient],
     *,
     quantiles: Sequence[float],
     sample_size: int,

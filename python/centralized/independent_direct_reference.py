@@ -427,12 +427,12 @@ def _weighted_survival(
 
 def run(
     experiment_path: str | Path = "config/experiment.yaml",
-    ckks_path: str | Path = "config/ckks.yaml",
+    lom_config_path: str | Path = "config/lom.yaml",
 ) -> dict[str, Any]:
     experiment_file = Path(experiment_path).resolve()
     root = experiment_file.parent.parent
     experiment = _load_yaml(experiment_file)
-    propensity_config = _load_yaml(Path(ckks_path).resolve())["federated_propensity"]
+    propensity_config = _load_yaml(Path(lom_config_path).resolve())["federated_propensity"]
     frames = [
         pd.read_csv(_resolve(root, relative), encoding="utf-8-sig")
         for relative in experiment["paths"]["center_files"].values()
@@ -523,10 +523,10 @@ def run(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--experiment", default="config/experiment.yaml")
-    parser.add_argument("--ckks", default="config/ckks.yaml")
+    parser.add_argument("--lom-config", default="config/lom.yaml")
     parser.add_argument("--output", default="results/jbi_v3/independent_direct_reference.json")
     args = parser.parse_args()
-    payload = run(args.experiment, args.ckks)
+    payload = run(args.experiment, args.lom_config)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")

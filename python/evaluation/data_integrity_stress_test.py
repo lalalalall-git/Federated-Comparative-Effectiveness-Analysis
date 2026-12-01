@@ -336,14 +336,14 @@ def _flatten_result(
 
 def run(
     experiment_path: str | Path,
-    ckks_path: str | Path,
+    lom_config_path: str | Path,
     integrity_path: str | Path,
     *,
     replicates: int | None = None,
 ) -> dict[str, Any]:
     started = time.perf_counter()
     experiment, root = load_experiment_config(experiment_path)
-    with Path(ckks_path).resolve().open("r", encoding="utf-8") as handle:
+    with Path(lom_config_path).resolve().open("r", encoding="utf-8") as handle:
         propensity_config = yaml.safe_load(handle)["federated_propensity"]
     integrity = _read_integrity_config(integrity_path)
     if replicates is None:
@@ -440,7 +440,7 @@ def run(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--experiment", default="config/experiment.yaml")
-    parser.add_argument("--ckks", default="config/ckks.yaml")
+    parser.add_argument("--lom-config", default="config/lom.yaml")
     parser.add_argument("--integrity", default="config/data_integrity.yaml")
     parser.add_argument("--replicates", type=int)
     parser.add_argument(
@@ -449,7 +449,7 @@ def main() -> None:
     args = parser.parse_args()
     payload = run(
         args.experiment,
-        args.ckks,
+        args.lom_config,
         args.integrity,
         replicates=args.replicates,
     )

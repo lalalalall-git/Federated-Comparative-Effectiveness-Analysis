@@ -58,7 +58,7 @@ def validate_cases(frames, specs, policy_rows, out):
                       'clean_HR': clean['primary']['HR'], 'corrupted_HR': before['hr'],
                       'centralized_corrected_HR': result['centralized']['HR'],
                       'plain_corrected_HR': result['plain_federated']['HR'],
-                      'ckks_corrected_HR': result['ckks_federated']['HR'],
+                      'lom_corrected_HR': result['lom_federated']['HR'],
                       'clean_RMST': clean['weighted_RMST_difference'],
                       'corrupted_RMST': before['rmst_difference_24m'],
                       'corrected_RMST': result['rmst_24']['plain_federated'],
@@ -81,8 +81,8 @@ def validate_cases(frames, specs, policy_rows, out):
         out / 'policy_before_after.csv', index=False)
 
 
-def main():
-    out = ROOT / 'results/verification'
+def main(output=None):
+    out = Path(output) if output else ROOT / 'results/verification'
     out.mkdir(parents=True, exist_ok=True)
     # Remove the previous success marker before attempting any new calculations.
     (out / 'summary.json').unlink(missing_ok=True)
@@ -107,11 +107,11 @@ def main():
               '## Three analysis methods', '',
               '| Seed | Centralized HR | Numerical checks passed |', '|---|---:|---:|']
     report += [f"| {r['seed']} | {r['HR']:.9f} | {r['checks']} |" for r in seed_runs]
-    report += ['', 'Checks compare PS, weights, Cox inference, balance and RMST with plain federation and actual CKKS aggregation.', '',
+    report += ['', 'Checks compare PS, weights, Cox inference, balance and RMST with plain federation and actual LOM aggregation.', '',
                '## P3 correction at a 10% review budget', '',
-               '| Scenario | Injected / corrected | Clean HR | Corrupted HR | Corrected plain HR | Corrected CKKS HR |',
+               '| Scenario | Injected / corrected | Clean HR | Corrupted HR | Corrected plain HR | Corrected LOM HR |',
                '|---|---:|---:|---:|---:|---:|']
-    report += [f'| {r.scenario} | {r.injected_errors} / {r.corrected_errors} | {r.clean_HR:.6f} | {r.corrupted_HR:.6f} | {r.plain_corrected_HR:.6f} | {r.ckks_corrected_HR:.6f} |' for r in cases.itertuples()]
+    report += [f'| {r.scenario} | {r.injected_errors} / {r.corrected_errors} | {r.clean_HR:.6f} | {r.corrupted_HR:.6f} | {r.plain_corrected_HR:.6f} | {r.lom_corrected_HR:.6f} |' for r in cases.itertuples()]
     report += ['', 'See correction_comparison.csv for centralized results and RMST; policy_before_after.csv shows all 120 P0–P3/budget runs with clean and corrupted baselines.', '',
                'Empty review leaves input unchanged; full review restores input and the five-domain restoration checks refit the clean result. Partial review need not improve every estimate, and P3 is not required to outperform every other strategy.', '',
                '## Scope and limits', '',
@@ -119,12 +119,12 @@ def main():
                '- Audit calibration and P0–P3 experiments use seed 991; seeds 992/993 test the three analysis implementations only.',
                '- Five corrected P3 scenarios receive three-method verification; other policy rows use plain-federated reanalysis.',
                '- H20 is fixed for this small functional exercise; full policy selection, heterogeneity controls, targeted stress and bootstrap performance studies are not rerun here.',
-               '- Synthetic source review uses known generated truth. Real clinical results and clinical Table 3 require authorized data.',
+               '- Synthetic source review uses known generated truth. Clinical results and Table 4 require authorized data.',
                '- Numerical agreement does not by itself prove statistical validity or validate clinical source records.', '']
     (out / 'REPORT.md').write_text('\n'.join(report))
     (out / 'summary.json').write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
-    print('[verify] See results/verification/REPORT.md', flush=True)
+    print(f'[verify] See {out / "REPORT.md"}', flush=True)
 
 
 if __name__ == '__main__':

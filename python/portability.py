@@ -20,7 +20,8 @@ def repository_root(start):
 
 
 def resolve_config(config, config_path):
-    root = repository_root(config_path)
+    declared = Path(config.get("project_root", "."))
+    root = repository_root(declared if declared.is_absolute() else config_path)
     result = dict(config)
     for key in ('project_root','input_path','output_dir','first_stage_dir','second_stage_dir','third_stage_dir','jbi_v3_dir'):
         if key in result:

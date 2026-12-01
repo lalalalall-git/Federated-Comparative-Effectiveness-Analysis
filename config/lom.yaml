@@ -1,0 +1,14 @@
+backend: fedbiomed_lom
+integer_rounding_tolerance: 0.001
+optimization_tolerance: 1.0e-07
+plain_comparison_abs_tolerance: 1.0e-06
+federated_propensity:
+  max_iterations: 100
+  optimization_tolerance: 1.0e-07
+  fixed_reference_lower_threshold: 0.42593747193942433
+  fixed_reference_upper_threshold: 2.5667627899240433
+  quantile_lower: 0.01
+  quantile_upper: 0.99
+  secure_rank_search_min: 0.0
+  secure_rank_search_max: 100.0
+  secure_rank_search_iterations: 42
